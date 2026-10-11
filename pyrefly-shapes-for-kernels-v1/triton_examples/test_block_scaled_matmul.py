@@ -650,7 +650,7 @@ if TYPE_CHECKING:
         ],
         good: tl.tensor[[BM, BN]],
         wrong: tl.tensor[[BM, Other]],
-        wrong_start: tl.GroupStart[int, Other],
+        wrong_start: tl.BlockStart[Other],
     ) -> None:
         input_desc.load([0, 0])
         output.store([0, 0], good)
@@ -667,8 +667,8 @@ if TYPE_CHECKING:
             [1, BR, BK, 2, 256],
             Literal["read"],
         ],
-        good_start: tl.GroupStart[int, BR],
-        wrong_start: tl.GroupStart[int, Other],
+        good_start: tl.BlockStart[BR],
+        wrong_start: tl.BlockStart[Other],
     ) -> None:
         assert_type(
             scale.load([0, good_start, 0, 0, 0]), tl.tensor[[1, BR, BK, 2, 256]]

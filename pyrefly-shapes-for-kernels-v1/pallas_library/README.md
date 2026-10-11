@@ -56,7 +56,19 @@ or store against the original allocation bounds and tile-sized mask. The
 valid shape defaults to the base shape for unpadded selections. Padded inputs
 use `ValidInRef[Shape, ValidShape]`, and padded outputs use
 `ValidOutRef[Shape, ValidShape]`; their selected views preserve the real
-feature bound. Neither type tracks the symbolic selection location.
+feature bound. `.at` preserves the base and valid shapes at any rank while
+keeping input and output selection roles distinct. Neither type tracks the
+symbolic selection location.
+`Tile` addition, subtraction, and multiplication broadcast value shapes at
+arbitrary rank. `lax.fori_loop` preserves each Tile carry shape for single,
+pair, and triple carries without fixing their ranks. A plain Ref slice
+preserves the full shape only for `[:]` (or a tuple of full slices); partial
+slices, including an axis of an `.at` selection, require a specifically
+modeled selection rather than inheriting the full tile extent.
+The host `Array.reshape` overload from `[SourceRows, Cols]` to
+`[Devices, Rows, Cols]` does not statically establish that
+`SourceRows == Devices * Rows`; the JAX reshape still checks the concrete
+element count when executed.
 Boolean predicates use `Mask[TileShape, ValidBounds]`: a one-dimensional mask
 can acquire a singleton broadcast axis, and intersecting row and column masks
 produces a two-dimensional mask with both bounds. Loads and stores match the

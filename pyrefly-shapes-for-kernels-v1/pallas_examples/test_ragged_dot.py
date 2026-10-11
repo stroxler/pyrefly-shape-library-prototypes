@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import os
 import unittest
-from typing import TYPE_CHECKING, Any, assert_type, cast
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Literal, assert_type, cast
 from unittest.mock import patch
 
 import jax
@@ -204,6 +205,147 @@ class RaggedDotTest(unittest.TestCase):
 
 
 if TYPE_CHECKING:
+
+    def check_rank_generic_at[
+        Batch: IntVar,
+        Rows: IntVar,
+        Cols: IntVar,
+        ValidRows: IntVar,
+        Other: IntVar,
+    ](
+        input_3d: pl.InRef[[Batch, Rows, Cols]],
+        output_3d: pl.OutRef[[Batch, Rows, Cols]],
+        valid_input_3d: pl.ValidInRef[[Batch, Rows, Cols], [Batch, ValidRows, Cols]],
+        valid_output_3d: pl.ValidOutRef[[Batch, Rows, Cols], [Batch, ValidRows, Cols]],
+    ) -> None:
+        assert_type(input_3d.at, pl.InRefAt[[Batch, Rows, Cols]])
+        assert_type(output_3d.at, pl.OutRefAt[[Batch, Rows, Cols]])
+        assert_type(
+            valid_input_3d.at,
+            pl.InRefAt[[Batch, Rows, Cols], [Batch, ValidRows, Cols]],
+        )
+        assert_type(
+            valid_output_3d.at,
+            pl.OutRefAt[[Batch, Rows, Cols], [Batch, ValidRows, Cols]],
+        )
+        wrong_target: pl.OutRefAt[[Batch, Rows, Cols]] = input_3d.at  # pyrefly: ignore[bad-assignment]
+        wrong_valid_shape: pl.InRefAt[[Batch, Rows, Cols], [Batch, Other, Cols]] = (
+            valid_input_3d.at  # pyrefly: ignore[bad-assignment]
+        )
+
+    def check_loop_carries[Rows: IntVar, Cols: IntVar, Other: IntVar](
+        value: pl.Tile[[Rows, Cols]],
+        row: pl.Tile[[Rows, 1]],
+        column: pl.Tile[[Cols]],
+        single_body: Callable[[int, pl.Tile[[Rows, Cols]]], pl.Tile[[Rows, Cols]]],
+        pair_body: Callable[
+            [int, tuple[pl.Tile[[Rows, 1]], pl.Tile[[Cols]]]],
+            tuple[pl.Tile[[Rows, 1]], pl.Tile[[Cols]]],
+        ],
+        triple_body: Callable[
+            [int, tuple[pl.Tile[[Rows, Cols]], pl.Tile[[Rows, 1]], pl.Tile[[Cols]]]],
+            tuple[pl.Tile[[Rows, Cols]], pl.Tile[[Rows, 1]], pl.Tile[[Cols]]],
+        ],
+        wrong_single: Callable[[int, pl.Tile[[Rows, Cols]]], pl.Tile[[Other, Cols]]],
+        swapped_pair: Callable[
+            [int, tuple[pl.Tile[[Rows, 1]], pl.Tile[[Cols]]]],
+            tuple[pl.Tile[[Cols]], pl.Tile[[Rows, 1]]],
+        ],
+    ) -> None:
+        assert_type(jax.lax.fori_loop(0, 2, single_body, value), pl.Tile[[Rows, Cols]])
+        assert_type(
+            jax.lax.fori_loop(0, 2, pair_body, (row, column), unroll=True),
+            tuple[pl.Tile[[Rows, 1]], pl.Tile[[Cols]]],
+        )
+        assert_type(
+            jax.lax.fori_loop(0, 2, triple_body, (value, row, column)),
+            tuple[pl.Tile[[Rows, Cols]], pl.Tile[[Rows, 1]], pl.Tile[[Cols]]],
+        )
+        jax.lax.fori_loop(0, 2, wrong_single, value)  # pyrefly: ignore[no-matching-overload]
+        jax.lax.fori_loop(0, 2, swapped_pair, (row, column))  # pyrefly: ignore[no-matching-overload]
+
+    def check_value_broadcast[Batch: IntVar, Rows: IntVar, Cols: IntVar](
+        volume: pl.Tile[[Batch, Rows, Cols]],
+        row: pl.Tile[[Rows, 1]],
+        column: pl.Tile[[Cols]],
+        scalar: pl.Tile[[]],
+    ) -> None:
+        assert_type(volume + column, pl.Tile[[Batch, Rows, Cols]])
+        assert_type(volume - row, pl.Tile[[Batch, Rows, Cols]])
+        assert_type(row * column, pl.Tile[[Rows, Cols]])
+        assert_type(scalar + volume, pl.Tile[[Batch, Rows, Cols]])
+        assert_type(volume * 2.0, pl.Tile[[Batch, Rows, Cols]])
+        assert_type(jnp.exp(volume), pl.Tile[[Batch, Rows, Cols]])
+        assert_type(jnp.log(volume), pl.Tile[[Batch, Rows, Cols]])
+        assert_type(jnp.tanh(volume), pl.Tile[[Batch, Rows, Cols]])
+        narrow: pl.Tile[[2, 3]] = cast(Any, None)
+        incompatible: pl.Tile[[4]] = cast(Any, None)
+        narrow + incompatible  # pyrefly: ignore[unsupported-operation]
+        narrow - incompatible  # pyrefly: ignore[unsupported-operation]
+        narrow * incompatible  # pyrefly: ignore[unsupported-operation]
+
+    def check_full_ref_slices[Rows: IntVar, Cols: IntVar](
+        input_1d: pl.InRef[[Rows]],
+        input_2d: pl.InRef[[Rows, Cols]],
+        input_3d: pl.InRef[[1, Rows, Cols]],
+        output_1d: pl.OutRef[[Rows]],
+        output_2d: pl.OutRef[[Rows, Cols]],
+        value_1d: pl.Tile[[Rows]],
+        value_2d: pl.Tile[[Rows, Cols]],
+    ) -> None:
+        assert_type(input_1d[:], pl.Tile[[Rows]])
+        assert_type(input_2d[:, :], pl.Tile[[Rows, Cols]])
+        assert_type(input_3d[0, :, :], pl.Tile[[Rows, Cols]])
+        assert_type(input_2d[...], pl.Tile[[Rows, Cols]])
+        output_1d[:] = value_1d
+        output_2d[:, :] = value_2d
+        output_2d[...] = value_2d
+        input_1d[1:]  # pyrefly: ignore[bad-index]
+        input_2d[:, 1:]  # pyrefly: ignore[bad-index]
+        input_3d[0, 1:, :]  # pyrefly: ignore[bad-index]
+        output_1d[1:] = value_1d  # pyrefly: ignore[unsupported-operation]
+        output_2d[:, 1:] = value_2d  # pyrefly: ignore[unsupported-operation]
+
+    def check_selected_ref_slices[
+        Rows: IntVar,
+        Cols: IntVar,
+        Block: IntVar,
+        Padded: IntVar,
+        Valid: IntVar,
+    ](
+        input_2d: pl.InRef[[Rows, Cols]],
+        valid_input: pl.ValidInRef[[Rows, Padded], [Rows, Valid]],
+        output_2d: pl.OutRef[[Rows, Cols]],
+        valid_output: pl.ValidOutRef[[Rows, Padded], [Rows, Valid]],
+        block: Int[Block],
+        cols: Int[Cols],
+        padded: Int[Padded],
+    ) -> None:
+        assert_type(
+            input_2d.at[pl.ds(0, block), :],
+            pl.TransformedRef[[Rows, Cols], [Block, Cols], Literal["in"]],
+        )
+        assert_type(
+            valid_input.at[pl.ds(0, block), :],
+            pl.TransformedRef[
+                [Rows, Padded], [Block, Padded], Literal["in"], [Rows, Valid]
+            ],
+        )
+        assert_type(
+            output_2d.at[:, :cols],
+            pl.TransformedRef[[Rows, Cols], [Rows, Cols], Literal["out"]],
+        )
+        assert_type(
+            valid_output.at[:, :padded],
+            pl.TransformedRef[
+                [Rows, Padded], [Rows, Padded], Literal["out"], [Rows, Valid]
+            ],
+        )
+        input_2d.at[pl.ds(0, block), 1:]  # pyrefly: ignore[bad-index]
+        valid_input.at[pl.ds(0, block), 1:]  # pyrefly: ignore[bad-index]
+        output_2d.at[1:, :cols]  # pyrefly: ignore[bad-index]
+        output_2d.at[pl.ds(0, block), 1:]  # pyrefly: ignore[bad-index]
+        valid_output.at[1:, :padded]  # pyrefly: ignore[bad-index]
 
     def check_output_rectangle[
         M: IntVar,

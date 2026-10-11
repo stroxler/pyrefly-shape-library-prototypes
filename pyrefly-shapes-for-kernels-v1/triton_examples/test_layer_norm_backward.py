@@ -44,7 +44,7 @@ def _layer_norm_bwd_dx_fused(
     Lock: tl.LockArrayPointer[Groups, int],
     stride: Int[Stride],
     N: Int[Cols],
-    GROUP_SIZE_M: ConstExpr[Int[Groups]],
+    GROUP_SIZE_M: ConstExpr[tl.Divisor[Groups]],
     BLOCK_SIZE_N: ConstExpr[Int[Block]],
 ):
     # Map the program id to the elements of X, DX, and DY it should compute.
@@ -210,7 +210,7 @@ def layer_norm_backward_partials[Rows: IntVar, Cols: IntVar, Stride: IntVar](
         lock_ptr,
         stride,
         cols,
-        group_size,
+        cast("tl.Divisor[int]", group_size),
         block_size,
     )
     return dx, dw_partial, db_partial
@@ -432,8 +432,9 @@ if TYPE_CHECKING:
     ](
         scratch: tlt.InOutPointer[[Groups, Cols], [Cols, 1]],
         locks: tl.LockArrayPointer[Groups, int],
-        group: tl.GroupIndex[Groups],
+        group: tl.DivmodIndex[Groups, Literal["remainder"]],
         n: Int[Cols],
+        wrong_n: Int[Other],
         group_size: Int[Groups],
         columns: tl.Offsets[[Block], [1]],
         mask: tl.Mask[[Cols], [Block]],
@@ -442,6 +443,7 @@ if TYPE_CHECKING:
     ) -> None:
         row_ptr = scratch + group * n
         assert_type(row_ptr, tlt.InOutPointer[[Cols], [1]])
+        scratch + group * wrong_n  # pyrefly: ignore[unsupported-operation]
         tile_ptrs = row_ptr + columns
         assert_type(tile_ptrs, tl.InOutTilePointers[[Cols], [1], [Block]])
         assert_type(tl.load(tile_ptrs, mask=mask), tl.tensor[[Block]])

@@ -98,7 +98,7 @@ def _attn_bwd_dkdv(
     D: _SelectedStatsIn[Tokens],  #
     stride_tok: Int[TokenStride],
     stride_d: Int[FeatureStride],  #
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
     BLOCK_M1: ConstExpr[Int[BM]],  #
     BLOCK_N1: ConstExpr[Int[BN]],  #
@@ -159,7 +159,7 @@ def _attn_bwd_dq(
     # shared by Q/K/V/DO.
     stride_tok: Int[TokenStride],
     stride_d: Int[FeatureStride],  #
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],  #
     BLOCK_M2: ConstExpr[Int[BM]],  #
     BLOCK_N2: ConstExpr[Int[BN]],  #
@@ -221,7 +221,7 @@ def _attn_bwd(
     stride_h: tl.AxisStride[Heads, int, Literal["remainder"]],
     stride_tok: Int[Dim],
     stride_d: Int[1],
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
     BLOCK_M1: ConstExpr[Int[BM1]],
     BLOCK_N1: ConstExpr[Int[BN1]],
@@ -445,7 +445,7 @@ def attention_backward[B: IntVar, H: IntVar, T: IntVar, D: IntVar](
     # The layout has verified these dense strides against the tensor allocation.
     stride_z = cast('tl.AxisStride[H, int, Literal["quotient"]]', q.stride(0))
     stride_h = cast('tl.AxisStride[H, int, Literal["remainder"]]', q.stride(1))
-    head_count = cast("tl.GroupSize[H]", heads)
+    head_count = cast("tl.Divisor[H]", heads)
     layout.launch(
         _attn_bwd,
         checked_attention_backward_input(q, shape),
@@ -630,15 +630,15 @@ if TYPE_CHECKING:
 
     def typed_grouped_address[H: IntVar, Other: IntVar, SZ: IntVar, SH: IntVar](
         pid: tl.ProgramId[Literal[2]],
-        count: tl.GroupSize[H],
-        other_count: tl.GroupSize[Other],
+        count: tl.Divisor[H],
+        other_count: tl.Divisor[Other],
         head_stride: tl.AxisStride[H, SH, Literal["remainder"]],
         batch_stride: tl.AxisStride[H, SZ, Literal["quotient"]],
     ) -> None:
         head = pid % count
         batch = pid // count
-        assert_type(head, tl.GroupIndex[H])
-        assert_type(batch, tl.GroupQuotient[H])
+        assert_type(head, tl.DivmodIndex[H, Literal["remainder"]])
+        assert_type(batch, tl.DivmodIndex[H, Literal["quotient"]])
         assert_type(
             head_stride * head + batch_stride * batch,
             tl.CombinedAddress[H, [SZ, SH]],

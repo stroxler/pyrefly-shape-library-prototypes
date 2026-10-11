@@ -10,7 +10,7 @@ from typing import Literal, overload
 from jax import Array, ShapeDtypeStruct
 from jax.experimental.pallas import mosaic_gpu as gpu
 from jax.experimental.pallas import tpu, triton
-from shape_extensions import Int, IntTuple, IntVar
+from shape_extensions import Int, IntTuple, IntVar, broadcast
 
 class Tile[Shape: IntTuple]:
     @property
@@ -30,41 +30,23 @@ class Tile[Shape: IntTuple]:
         self: Tile[[Rows, Cols]],
     ) -> tuple[Int[Rows], Int[Cols]]: ...
     @overload
-    def __add__(self, other: Tile[Shape]) -> Tile[Shape]: ...
+    def __add__[Other: IntTuple](
+        self, other: Tile[Other]
+    ) -> Tile[broadcast(Shape, Other)]: ...
     @overload
     def __add__(self, other: int) -> Tile[Shape]: ...
     @overload
     def __add__(self, other: float) -> Tile[Shape]: ...
     @overload
-    def __add__[Heads: IntVar, Keys: IntVar](
-        self: Tile[[Heads, Keys]], other: Tile[[1, Keys]]
-    ) -> Tile[[Heads, Keys]]: ...
-    @overload
     def __sub__(self, other: float) -> Tile[Shape]: ...
     @overload
-    def __sub__(self, other: Tile[Shape]) -> Tile[Shape]: ...
+    def __sub__[Other: IntTuple](
+        self, other: Tile[Other]
+    ) -> Tile[broadcast(Shape, Other)]: ...
     @overload
-    def __sub__[Rows: IntVar, Cols: IntVar](
-        self: Tile[[Rows, Cols]], other: Tile[[Rows, 1]]
-    ) -> Tile[[Rows, Cols]]: ...
-    @overload
-    def __mul__[Rows: IntVar, Cols: IntVar](
-        self: Tile[[1, Cols]], other: Tile[[Rows, Cols]]
-    ) -> Tile[[Rows, Cols]]: ...
-    @overload
-    def __mul__[Rows: IntVar, Cols: IntVar](
-        self: Tile[[Rows, Cols]], other: Tile[[Rows, 1]]
-    ) -> Tile[[Rows, Cols]]: ...
-    @overload
-    def __mul__[Rows: IntVar, Cols: IntVar](
-        self: Tile[[Rows, Cols]], other: Tile[[1, Cols]]
-    ) -> Tile[[Rows, Cols]]: ...
-    @overload
-    def __mul__[Rows: IntVar, Cols: IntVar](
-        self: Tile[[Rows, 1]], other: Tile[[Rows, Cols]]
-    ) -> Tile[[Rows, Cols]]: ...
-    @overload
-    def __mul__(self, other: Tile[Shape]) -> Tile[Shape]: ...
+    def __mul__[Other: IntTuple](
+        self, other: Tile[Other]
+    ) -> Tile[broadcast(Shape, Other)]: ...
     @overload
     def __mul__(self, other: ScalarFloat) -> Tile[Shape]: ...
     @overload
@@ -157,14 +139,18 @@ class InRef[Shape: IntTuple]:
     @overload
     def __getitem__(self: InRef[[]], key: tuple[()]) -> int: ...
     @overload
-    def __getitem__(self, key: slice | EllipsisType) -> Tile[Shape]: ...
+    def __getitem__(
+        self, key: slice[None, None, None] | EllipsisType
+    ) -> Tile[Shape]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar](
-        self: InRef[[Rows, Cols]], key: tuple[slice, slice]
+        self: InRef[[Rows, Cols]],
+        key: tuple[slice[None, None, None], slice[None, None, None]],
     ) -> Tile[[Rows, Cols]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
-        self: InRef[[Rows, Cols]], key: tuple[HalfRowSlice[Block], slice]
+        self: InRef[[Rows, Cols]],
+        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
     ) -> Tile[[Block, Cols]]: ...
     @overload
     def __getitem__[Length: IntVar, Block: IntVar](
@@ -172,7 +158,8 @@ class InRef[Shape: IntTuple]:
     ) -> Tile[[Block]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar](
-        self: InRef[[1, Rows, Cols]], key: tuple[Literal[0], slice, slice]
+        self: InRef[[1, Rows, Cols]],
+        key: tuple[Literal[0], slice[None, None, None], slice[None, None, None]],
     ) -> Tile[[Rows, Cols]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar](
@@ -188,14 +175,8 @@ class InRef[Shape: IntTuple]:
     ) -> tuple[Int[Rows], Int[Cols]]: ...
     @property
     def dtype(self) -> object: ...
-    @overload
     @property
-    def at[Length: IntVar](self: InRef[[Length]]) -> InRefAt[[Length]]: ...
-    @overload
-    @property
-    def at[Rows: IntVar, Cols: IntVar](
-        self: InRef[[Rows, Cols]],
-    ) -> InRefAt[[Rows, Cols]]: ...
+    def at(self) -> InRefAt[Shape]: ...
 
 class ValidInRef[Shape: IntTuple, ValidShape: IntTuple]:
     @property
@@ -205,9 +186,7 @@ class ValidInRef[Shape: IntTuple, ValidShape: IntTuple]:
     @property
     def dtype(self) -> object: ...
     @property
-    def at[Rows: IntVar, Padded: IntVar, Valid: IntVar](
-        self: ValidInRef[[Rows, Padded], [Rows, Valid]],
-    ) -> InRefAt[[Rows, Padded], [Rows, Valid]]: ...
+    def at(self) -> InRefAt[Shape, ValidShape]: ...
 
 # An indexed Ref retains its base shape so the load/store mask can be checked
 # against the original bounds, even though the selected tile has another shape.
@@ -222,7 +201,7 @@ class InRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     @overload
     def __getitem__[Rows: IntVar, Padded: IntVar, Valid: IntVar, Block: IntVar](
         self: InRefAt[[Rows, Padded], [Rows, Valid]],
-        key: tuple[HalfRowSlice[Block], slice],
+        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[
         [Rows, Padded], [Block, Padded], Literal["in"], [Rows, Valid]
     ]: ...
@@ -237,7 +216,8 @@ class InRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     ) -> TransformedRef[[Length], [Block], Literal["in"]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
-        self: InRefAt[[Rows, Cols]], key: tuple[HalfRowSlice[Block], slice]
+        self: InRefAt[[Rows, Cols]],
+        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[[Rows, Cols], [Block, Cols], Literal["in"]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, RowBlock: IntVar, ColBlock: IntVar](
@@ -309,11 +289,13 @@ class OutRef[Shape: IntTuple]:
         self: OutRef[[Rows, Cols]],
     ) -> tuple[Int[Rows], Int[Cols]]: ...
     @overload
-    def __setitem__(self, key: slice | EllipsisType, value: Tile[Shape]) -> None: ...
+    def __setitem__(
+        self, key: slice[None, None, None] | EllipsisType, value: Tile[Shape]
+    ) -> None: ...
     @overload
     def __setitem__[Rows: IntVar, Cols: IntVar](
         self: OutRef[[Rows, Cols]],
-        key: tuple[slice, slice],
+        key: tuple[slice[None, None, None], slice[None, None, None]],
         value: Tile[[Rows, Cols]],
     ) -> None: ...
     @overload
@@ -332,14 +314,8 @@ class OutRef[Shape: IntTuple]:
         key: slice[None, Int[Length // 2], None] | slice[Int[Length // 2], None, None],
         value: Tile[[Length // 2]],
     ) -> None: ...
-    @overload
     @property
-    def at[Length: IntVar](self: OutRef[[Length]]) -> OutRefAt[[Length]]: ...
-    @overload
-    @property
-    def at[Rows: IntVar, Cols: IntVar](
-        self: OutRef[[Rows, Cols]],
-    ) -> OutRefAt[[Rows, Cols]]: ...
+    def at(self) -> OutRefAt[Shape]: ...
     @property
     def dtype(self) -> object: ...
 
@@ -351,9 +327,7 @@ class ValidOutRef[Shape: IntTuple, ValidShape: IntTuple]:
     @property
     def dtype(self) -> object: ...
     @property
-    def at[Rows: IntVar, Padded: IntVar, Valid: IntVar](
-        self: ValidOutRef[[Rows, Padded], [Rows, Valid]],
-    ) -> OutRefAt[[Rows, Padded], [Rows, Valid]]: ...
+    def at(self) -> OutRefAt[Shape, ValidShape]: ...
 
 # Pipelined accumulation reads a previously written output SRAM tile. The
 # type cannot prove that an earlier grid iteration initialized this buffer.
@@ -370,14 +344,14 @@ class OutRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     @overload
     def __getitem__[Rows: IntVar, Padded: IntVar, Valid: IntVar](
         self: OutRefAt[[Rows, Padded], [Rows, Valid]],
-        key: tuple[slice, slice[None, Int[Padded], None]],
+        key: tuple[slice[None, None, None], slice[None, Int[Padded], None]],
     ) -> TransformedRef[
         [Rows, Padded], [Rows, Padded], Literal["out"], [Rows, Valid]
     ]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar](
         self: OutRefAt[[Rows, Cols]],
-        key: tuple[slice, slice[None, Int[Cols], None]],
+        key: tuple[slice[None, None, None], slice[None, Int[Cols], None]],
     ) -> TransformedRef[[Rows, Cols], [Rows, Cols], Literal["out"]]: ...
     @overload
     def __getitem__[Length: IntVar](
@@ -394,7 +368,8 @@ class OutRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     ) -> TransformedRef[[Length], [Block], Literal["out"]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
-        self: OutRefAt[[Rows, Cols]], key: tuple[HalfRowSlice[Block], slice]
+        self: OutRefAt[[Rows, Cols]],
+        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[[Rows, Cols], [Block, Cols], Literal["out"]]: ...
 
 class ProgramId[Axis: int](int): ...

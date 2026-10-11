@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Literal, overload
 
 from jax.experimental.pallas import Indices, Mask, Tile
-from shape_extensions import Int, IntVar
+from shape_extensions import Int, IntTuple, IntVar
 
 def axis_index(name: Literal["x", "core", "subcore"]) -> int: ...
 def rem(lhs: int, rhs: int) -> int: ...
@@ -16,61 +16,34 @@ def div[Window: IntVar](lhs: Indices[Window], rhs: int) -> Indices[Window]: ...
 @overload
 def div(lhs: int, rhs: int) -> int: ...
 @overload
-def fori_loop[Block: IntVar](
+def fori_loop[Shape: IntTuple](
     lower: int,
     upper: int,
-    body_fun: Callable[[int, Tile[[Block]]], Tile[[Block]]],
-    init_val: Tile[[Block]],
-) -> Tile[[Block]]: ...
+    body_fun: Callable[[int, Tile[Shape]], Tile[Shape]],
+    init_val: Tile[Shape],
+) -> Tile[Shape]: ...
 @overload
-def fori_loop[Rows: IntVar, Cols: IntVar](
-    lower: int,
-    upper: int,
-    body_fun: Callable[[int, Tile[[Rows, Cols]]], Tile[[Rows, Cols]]],
-    init_val: Tile[[Rows, Cols]],
-) -> Tile[[Rows, Cols]]: ...
-@overload
-def fori_loop[Rows: IntVar](
+def fori_loop[First: IntTuple, Second: IntTuple](
     lower: int,
     upper: int,
     body_fun: Callable[
-        [int, tuple[Tile[[Rows, 128]], Tile[[Rows, 128]]]],
-        tuple[Tile[[Rows, 128]], Tile[[Rows, 128]]],
+        [int, tuple[Tile[First], Tile[Second]]],
+        tuple[Tile[First], Tile[Second]],
     ],
-    init_val: tuple[Tile[[Rows, 128]], Tile[[Rows, 128]]],
+    init_val: tuple[Tile[First], Tile[Second]],
     *,
-    unroll: Literal[True],
-) -> tuple[Tile[[Rows, 128]], Tile[[Rows, 128]]]: ...
+    unroll: Literal[True] | None = None,
+) -> tuple[Tile[First], Tile[Second]]: ...
 @overload
-def fori_loop[Block: IntVar](
+def fori_loop[First: IntTuple, Second: IntTuple, Third: IntTuple](
     lower: int,
     upper: int,
     body_fun: Callable[
-        [int, tuple[Tile[[Block]], Tile[[Block]]]],
-        tuple[Tile[[Block]], Tile[[Block]]],
+        [int, tuple[Tile[First], Tile[Second], Tile[Third]]],
+        tuple[Tile[First], Tile[Second], Tile[Third]],
     ],
-    init_val: tuple[Tile[[Block]], Tile[[Block]]],
-) -> tuple[Tile[[Block]], Tile[[Block]]]: ...
-@overload
-def fori_loop[Rows: IntVar, Cols: IntVar](
-    lower: int,
-    upper: int,
-    body_fun: Callable[
-        [int, tuple[Tile[[Rows, Cols]], Tile[[Rows, Cols]]]],
-        tuple[Tile[[Rows, Cols]], Tile[[Rows, Cols]]],
-    ],
-    init_val: tuple[Tile[[Rows, Cols]], Tile[[Rows, Cols]]],
-) -> tuple[Tile[[Rows, Cols]], Tile[[Rows, Cols]]]: ...
-@overload
-def fori_loop[Heads: IntVar, Dim: IntVar](
-    lower: int,
-    upper: int,
-    body_fun: Callable[
-        [int, tuple[Tile[[Heads, Dim]], Tile[[Heads]], Tile[[Heads]]]],
-        tuple[Tile[[Heads, Dim]], Tile[[Heads]], Tile[[Heads]]],
-    ],
-    init_val: tuple[Tile[[Heads, Dim]], Tile[[Heads]], Tile[[Heads]]],
-) -> tuple[Tile[[Heads, Dim]], Tile[[Heads]], Tile[[Heads]]]: ...
+    init_val: tuple[Tile[First], Tile[Second], Tile[Third]],
+) -> tuple[Tile[First], Tile[Second], Tile[Third]]: ...
 @overload
 def dot_general[Rows: IntVar, Inner: IntVar, Cols: IntVar](
     lhs: Tile[[Rows, Inner]],

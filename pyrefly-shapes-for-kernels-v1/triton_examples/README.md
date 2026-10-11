@@ -75,6 +75,43 @@ indistinguishable tables, so their ordering is checked by the host adapter,
 not by distinct kernel-side types. The launch casts validated Torch arrays
 to these table types; those casts do not independently validate their contents.
 
+### Why grouped GEMM's packed tables lose shape information
+
+The pointer tables and packed integer tables are separate device allocations,
+but their entries describe one heterogeneous problem at the same index `g`:
+`A[g]: [M_g, K_g]`, `B[g]: [K_g, N_g]`, and `C[g]: [M_g, N_g]`.
+`sizes[3*g:3*g+3]` supplies `(M_g, N_g, K_g)`, while the corresponding
+leading dimensions specify each matrix's physical row stride. Their agreement
+is a property of the *contents* and common index of all five tables, not of
+the individual pointer-table shapes. Unlike packed low-precision values in
+block-scaled matmul, "packed" here means flattened per-problem metadata.
+
+Inside the unchanged kernel, the checker sees integers loaded from `sizes`
+and `g_lds` and unshaped indirect pointers loaded from the three address
+tables. Recovering precise shapes for `a`, `b`, `c`, and the `tl.dot` in each
+iteration would require a way to bind freshly loaded `M_g`, `N_g`, `K_g`, and
+strides as related symbolic integers for that particular `g`. It would also
+need a dependent relation between the entries of every table, so that a
+pointer loaded at `g` has the allocation shape and stride witnessed by those
+integers. The current type system cannot express or infer those nested,
+cross-referenced bindings from separately loaded device arrays. `tl.dot`
+still checks the *block* contraction dimensions, but it cannot prove that
+those blocks came from compatible `g`th matrices.
+
+At the Python boundary, `checked_problem` checks each input pair separately
+and `checked_grouped_gemm` verifies every concrete allocation and packs the
+tables in matching order. It returns `list[Tensor]`, however, with no static
+relationship between each output shape and its corresponding input pair. For
+a statically known heterogeneous tuple of problems, expressing the complete
+output tuple would require a mapping over its elements that retains each
+element's distinct `(M_g, K_g, N_g)` binding and computes `[M_g, N_g]`;
+fixed-arity overloads could cover a few cases but would not scale. A plain
+homogeneous list cannot expose individually known shapes without additional
+type-system support, even if such a tuple-mapping operator exists. Runtime
+validation remains a sound boundary strategy for dynamically sized groups;
+neither that validation nor a future tuple map would alone prove the packed
+device tables agree with the indirect loads inside the kernel.
+
 `test_grouped_gemm_tma.py` retains tutorial 08's second kernel, whose TMA
 descriptors load A as `[M,K]` and B as `[N,K]`, then transpose the B tile
 for `tl.dot`. Its checked float16 boundary requires whole tiles, nonoverlapping

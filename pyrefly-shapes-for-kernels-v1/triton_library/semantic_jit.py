@@ -174,6 +174,8 @@ def semantic_jit[F: Callable[..., object]](fn: F) -> SemanticKernel[F]:
     def runtime_annotation(annotation: object) -> object:
         if not isinstance(annotation, str):
             return annotation
+        if annotation.startswith("ConstExpr[tl.Divisor["):
+            return ConstExpr[int]
         root = annotation.split("[", 1)[0]
         if annotation.startswith(
             (

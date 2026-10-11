@@ -314,7 +314,7 @@ class InOutPointer[Target: IntTuple, Strides: IntTuple]:
     @overload
     def __add__[Groups: IntVar, Cols: IntVar](
         self: InOutPointer[[Groups, Cols], [Cols, 1]],
-        start: tl.GroupStart[Groups, Cols],
+        start: tl.BlockStart[Cols],
     ) -> InOutPointer[[Cols], [1]]: ...
     @overload
     def __add__[Cols: IntVar, Tile: IntTuple, Origin: str, GridAxis: int](

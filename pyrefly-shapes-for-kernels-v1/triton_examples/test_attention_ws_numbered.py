@@ -384,7 +384,7 @@ def _attn_bwd_dkdv(
     D: _SelectedStatsIn[Tokens],  #
     stride_tok: Int[TokenStride],
     stride_d: Int[FeatureStride],  #
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
     BLOCK_M1: ConstExpr[Int[BM]],  #
     BLOCK_N1: ConstExpr[Int[BN]],  #
@@ -446,7 +446,7 @@ def _attn_bwd_dq(
     # shared by Q/K/V/DO.
     stride_tok: Int[TokenStride],
     stride_d: Int[FeatureStride],  #
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],  #
     BLOCK_M2: ConstExpr[Int[BM]],  #
     BLOCK_N2: ConstExpr[Int[BN]],  #
@@ -509,7 +509,7 @@ def _attn_bwd(
     stride_h: tl.AxisStride[Heads, int, Literal["remainder"]],
     stride_tok: Int[Dim],
     stride_d: Int[1],
-    H: tl.GroupSize[Heads],
+    H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
     BLOCK_M1: ConstExpr[Int[BM1]],
     BLOCK_N1: ConstExpr[Int[BN1]],

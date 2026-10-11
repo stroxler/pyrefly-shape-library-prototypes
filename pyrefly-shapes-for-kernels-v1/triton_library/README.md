@@ -34,10 +34,18 @@ determines loaded values and permissible stores. Kernel parameters for
 host-constructed descriptors currently describe geometry without validating
 their host construction; `tl.make_tensor_descriptor` checks declared shapes
 and strides for the pointer forms supported by this prototype.
-Grouped-start descriptor offsets are checked against the corresponding block
+Symbolic block-start descriptor offsets are checked against the corresponding block
 dimension for the modeled two-axis data/output and five-axis scale layouts.
 Plain integer offsets remain gradual; the current list-based API does not
 statically associate each list position with an allocation axis.
+The `make_tensor_descriptor` read-write pointer overload currently accepts
+ordinary `list[int]` shape, stride, and block arguments, then returns a block
+shape with unconstrained symbolic extents. This does not prove that those
+lists describe the pointer or the returned block. `IntListLiteral` captures
+direct literals but not lists forwarded through the attention descriptor
+helpers. Tightening this constructor requires an interface that retains
+block extents across those helpers, such as typed scalar witnesses, as well
+as tests rejecting mismatched shapes, strides, and blocks.
 
 The vector-add example supplies its own explicit launch metadata, including
 the output dtype. Its checked host function verifies matching device, length,
@@ -63,6 +71,12 @@ that match supplies **no** grid-axis guarantee. Branches joining axis-zero
 and axis-one offsets retain a union that is rejected against an axis-zero-only
 mask or pointer, in both `tl.load` and `tl.store`. A bare `ProgramId` can
 shift a unit-stride vector pointer but not a strided vector or matrix pointer.
+Mask singleton-axis insertion currently accepts only untagged one-dimensional
+masks: indexing a `Mask` with a nondefault `Origin` or `GridAxis` is rejected,
+not silently stripped of its tags. A tag-preserving one-dimensional signature
+or a rank-generic signature admits the wrong-grid masked loads probed in
+`../triton_examples/test_vector_add.py`; insertion needs to preserve grid-axis
+rejection elsewhere before it can be generalized.
 `Offsets[Tile, Steps, Origin, GridAxis]` records a tuple of tile extents and
 a tuple of element-address contributions, one per axis. For example,
 `tl.arange(0, B)` has `Offsets[[B], [1]]`; inserting a singleton axis with
@@ -70,12 +84,14 @@ a tuple of element-address contributions, one per axis. For example,
 by a symbolic stride `S` gives address steps `[S, 0]`. Generic insertion of a
 singleton axis is computed by the `_shapes.pyi` DSL for higher-rank offsets;
 the row and column offset aliases preserve additional address
-overloads for vectors through `AxisOffsets`. Triton is not limited to rank two: the generic offset
+overloads for vectors through `AxisOffsets`. Triton is not limited to rank two:
+the generic offset
 type can describe higher ranks, and multiplication scales known-rank step
 tuples elementwise. Scaling rejects a mismatch between `Tile` and `Steps`
 tuple ranks, although a manually annotated offset with mismatched ranks is not
 rejected merely by appearing in a function signature. General
-higher-rank broadcasting is not modeled. Ordinary composed matrix offsets
+higher-rank broadcasting of offsets is not modeled. Tensor value arithmetic
+computes rank-generic broadcast shapes. Ordinary composed matrix offsets
 use this generic type with a provenance tag; they do not need separate
 grouped, strided, or column-major address classes. In this environment, the
 shape DSL resolves singleton-axis insertion and elementwise scaling of known-rank
@@ -84,6 +100,26 @@ multiplier is passed as `Int[Scale]` to retain its relationship to the pointer
 stride. A step tuple of unknown rank remains gradual. Row/column address
 aliases retain index-versus-address roles on `AxisOffsets`; scaled
 offsets use the generic type.
+Pointer additions still use stride-matching row and column overloads. A
+shape-DSL check in the result type does not reject addition with a different
+symbolic stride, and Pyrefly does not allow DSL calls in parameter annotations
+where that constraint would have to be enforced. The `selected + wrong_row`
+and `rows + wrong_column` probes in
+`../triton_examples/test_split_k_matmul.py` exercise these rejections. A
+rank-generic pointer addition needs a parameter-side stride constraint or a
+nominal representation of the address steps before these overloads can go.
+Literal `program_id` axes and reduction axes retain their overloads: replacing
+them with `Flag` parameters either loses the known program axis or accepts
+dynamic reduction axes that the present signatures reject. Shape DSL rules
+calculate result dimensions, but cannot replace these parameter-side checks
+or the nominal access and provenance distinctions on pointers and masks.
+Top-level `reshape` and `permute`, and `tensor.reshape` and `tensor.trans`,
+retain their input-shape and literal-order constraints. A result-shape DSL can
+compute permutations and check concrete element counts, but cannot enforce a
+symbolic reshape product or a rank-dependent order in a parameter annotation.
+Packed-scale reshapes and permutations additionally track physical layout;
+`../triton_examples/test_block_scaled_matmul.py` rejects an incorrect order
+and an invalid reshape stage.
 For rank-two matrix pointers, column offsets require a prior row selection:
 `x_row = X + row * stride` produces a rank-one pointer. Rebinding annotated
 parameters with `+=` would retain their declared rank, so these examples use

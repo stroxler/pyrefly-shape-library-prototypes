@@ -327,6 +327,23 @@ class GroupedMatmulTest(unittest.TestCase):
 
 if TYPE_CHECKING:
 
+    def check_tensor_broadcast[Batch: IntVar, Rows: IntVar, Cols: IntVar](
+        volume: tl.tensor[[Batch, Rows, Cols]],
+        row: tl.tensor[[Rows, 1]],
+        column: tl.tensor[[Cols]],
+        scalar: tl.tensor[[]],
+    ) -> None:
+        assert_type(volume + column, tl.tensor[[Batch, Rows, Cols]])
+        assert_type(volume - row, tl.tensor[[Batch, Rows, Cols]])
+        assert_type(row * column, tl.tensor[[Rows, Cols]])
+        assert_type(scalar + volume, tl.tensor[[Batch, Rows, Cols]])
+        assert_type(volume * 2.0, tl.tensor[[Batch, Rows, Cols]])
+        incompatible: tl.tensor[[4]] = cast(Any, None)
+        narrow: tl.tensor[[2, 3]] = cast(Any, None)
+        narrow + incompatible  # pyrefly: ignore[unsupported-operation]
+        narrow - incompatible  # pyrefly: ignore[unsupported-operation]
+        narrow * incompatible  # pyrefly: ignore[unsupported-operation]
+
     def check_clamped_address[
         Rows: IntVar,
         Cols: IntVar,

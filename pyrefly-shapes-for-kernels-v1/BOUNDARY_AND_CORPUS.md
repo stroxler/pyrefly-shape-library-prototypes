@@ -94,6 +94,13 @@ a relationship among different inputs and outputs. User-facing declarations
 could start on the host side and derive kernel semantic types internally;
 v1's kernel annotations test the semantics without choosing that syntax.
 
+The [grouped GEMM packed-table case](triton_examples/README.md#why-grouped-gemms-packed-tables-lose-shape-information)
+requires two distinct extensions: binding dynamically loaded sizes, strides,
+and pointers to one problem inside the kernel, and mapping a heterogeneous
+tuple of host input pairs to a tuple of correspondingly shaped outputs.
+Runtime checking handles arbitrary-length lists without claiming either
+static relationship.
+
 ## Scope of the consolidated examples
 
 The top-level numbered Triton tutorials 01–12 have all their JIT kernel
