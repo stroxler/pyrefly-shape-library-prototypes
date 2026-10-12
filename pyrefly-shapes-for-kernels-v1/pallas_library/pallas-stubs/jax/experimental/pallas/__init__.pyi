@@ -79,7 +79,7 @@ class Tile[Shape: IntTuple]:
 
 class MhaSegmentRef[Sequence: IntVar]:
     def __getitem__[Block: IntVar](
-        self, index: HalfRowSlice[Block]
+        self, index: SizedSlice[Block]
     ) -> Array[[Block]]: ...
 
 class RowIndices[Block: IntVar]:
@@ -95,38 +95,25 @@ class AxisBound[Rows: IntVar](int):
 class AxisBoundRef[Rows: IntVar]:
     def __getitem__(self, key: tuple[()]) -> AxisBound[Rows]: ...
 
-class RaggedLhsAt[Rows: IntVar, Inner: IntVar]:
-    def __getitem__[RowBlock: IntVar, InnerBlock: IntVar](
-        self, key: tuple[HalfRowSlice[RowBlock], HalfRowSlice[InnerBlock]]
-    ) -> RaggedLhsSlice[RowBlock, InnerBlock, Inner]: ...
+class BoundedInRefAt[Rows: IntVar, Cols: IntVar, BoundAxis: int]:
+    @overload
+    def __getitem__[RowBlock: IntVar, ColBlock: IntVar](
+        self: BoundedInRefAt[Rows, Cols, Literal[0]],
+        key: tuple[SizedSlice[RowBlock], SizedSlice[ColBlock]],
+    ) -> BoundedInRefSlice[[RowBlock, ColBlock], Rows, Literal[0]]: ...
+    @overload
+    def __getitem__[RowBlock: IntVar, ColBlock: IntVar](
+        self: BoundedInRefAt[Rows, Cols, Literal[1]],
+        key: tuple[SizedSlice[RowBlock], SizedSlice[ColBlock]],
+    ) -> BoundedInRefSlice[[RowBlock, ColBlock], Cols, Literal[1]]: ...
 
-class RaggedLhsSlice[RowBlock: IntVar, InnerBlock: IntVar, Inner: IntVar]: ...
+class BoundedInRefSlice[TileShape: IntTuple, Bound: IntVar, BoundAxis: int]: ...
 
-class RaggedLhsRef[Rows: IntVar, Inner: IntVar]:
+class BoundedInRef[Rows: IntVar, Cols: IntVar, BoundAxis: int]:
     @property
-    def shape(self) -> tuple[Int[Rows], Int[Inner]]: ...
+    def shape(self) -> tuple[Int[Rows], Int[Cols]]: ...
     @property
-    def at(self) -> RaggedLhsAt[Rows, Inner]: ...
-
-class RaggedRhsAt[Inner: IntVar, ColBlock: IntVar]:
-    def __getitem__[InnerBlock: IntVar](
-        self, key: tuple[HalfRowSlice[InnerBlock], HalfRowSlice[ColBlock]]
-    ) -> RaggedRhsSlice[InnerBlock, ColBlock, Inner]: ...
-
-class RaggedRhsSlice[InnerBlock: IntVar, ColBlock: IntVar, Inner: IntVar]: ...
-
-class RaggedRhsRef[Inner: IntVar, ColBlock: IntVar]:
-    @property
-    def shape(self) -> tuple[Int[Inner], Int[ColBlock]]: ...
-    @property
-    def at(self) -> RaggedRhsAt[Inner, ColBlock]: ...
-
-class RectOutputBlock[
-    RowBlock: IntVar,
-    Rows: IntVar,
-    Cols: IntVar,
-    ColBlock: IntVar,
-]: ...
+    def at(self) -> BoundedInRefAt[Rows, Cols, BoundAxis]: ...
 
 class ScalarFloat(float):
     def astype(self, dtype: object) -> Tile[[]]: ...
@@ -150,11 +137,11 @@ class InRef[Shape: IntTuple]:
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
         self: InRef[[Rows, Cols]],
-        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
+        key: tuple[SizedSlice[Block], slice[None, None, None]],
     ) -> Tile[[Block, Cols]]: ...
     @overload
     def __getitem__[Length: IntVar, Block: IntVar](
-        self: InRef[[Length]], key: HalfRowSlice[Block]
+        self: InRef[[Length]], key: SizedSlice[Block]
     ) -> Tile[[Block]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar](
@@ -195,13 +182,14 @@ class TransformedRef[
     TileShape: IntTuple,
     Role: str,
     ValidShape: IntTuple = BaseShape,
+    RowMaskAllowed: bool = Literal[False],
 ]: ...
 
 class InRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     @overload
     def __getitem__[Rows: IntVar, Padded: IntVar, Valid: IntVar, Block: IntVar](
         self: InRefAt[[Rows, Padded], [Rows, Valid]],
-        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
+        key: tuple[SizedSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[
         [Rows, Padded], [Block, Padded], Literal["in"], [Rows, Valid]
     ]: ...
@@ -217,7 +205,7 @@ class InRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
         self: InRefAt[[Rows, Cols]],
-        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
+        key: tuple[SizedSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[[Rows, Cols], [Block, Cols], Literal["in"]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, RowBlock: IntVar, ColBlock: IntVar](
@@ -226,13 +214,13 @@ class InRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     ) -> TransformedRef[[Rows, Cols], [RowBlock, ColBlock], Literal["in"]]: ...
 
 class DynamicSlice: ...
-class HalfRowSlice[Size: IntVar](DynamicSlice): ...
+class SizedSlice[Size: IntVar](DynamicSlice): ...
 
 @overload
-def ds[Size: IntVar](start: int, size: Int[Size]) -> HalfRowSlice[Size]: ...
+def ds[Size: IntVar](start: int, size: Int[Size]) -> SizedSlice[Size]: ...
 @overload
 def ds(start: int, size: int) -> DynamicSlice: ...
-def dslice[Size: IntVar](start: int, size: Int[Size]) -> HalfRowSlice[Size]: ...
+def dslice[Size: IntVar](start: int, size: Int[Size]) -> SizedSlice[Size]: ...
 
 class Indices[Block: IntVar]:
     def __radd__(self, other: int) -> Indices[Block]: ...
@@ -301,7 +289,7 @@ class OutRef[Shape: IntTuple]:
     @overload
     def __setitem__[Rows: IntVar, Cols: IntVar](
         self: OutRef[[Rows, Cols]],
-        key: tuple[HalfRowSlice[Rows // 2], EllipsisType],
+        key: tuple[SizedSlice[Rows // 2], EllipsisType],
         value: Tile[[Rows // 2, Cols]],
     ) -> None: ...
     @overload
@@ -319,15 +307,19 @@ class OutRef[Shape: IntTuple]:
     @property
     def dtype(self) -> object: ...
 
-class ValidOutRef[Shape: IntTuple, ValidShape: IntTuple]:
+class ValidOutRef[
+    Shape: IntTuple,
+    ValidShape: IntTuple,
+    RowMaskAllowed: bool = Literal[False],
+]:
     @property
     def shape[Rows: IntVar, VisibleCols: IntVar, Cols: IntVar](
-        self: ValidOutRef[[Rows, VisibleCols], [Rows, Cols]],
+        self: ValidOutRef[[Rows, VisibleCols], [Rows, Cols], RowMaskAllowed],
     ) -> tuple[Int[Rows], Int[VisibleCols]]: ...
     @property
     def dtype(self) -> object: ...
     @property
-    def at(self) -> OutRefAt[Shape, ValidShape]: ...
+    def at(self) -> OutRefAt[Shape, ValidShape, RowMaskAllowed]: ...
 
 # Pipelined accumulation reads a previously written output SRAM tile. The
 # type cannot prove that an earlier grid iteration initialized this buffer.
@@ -335,12 +327,35 @@ class AccumRef[Shape: IntTuple]:
     def __getitem__(self, key: EllipsisType) -> Tile[Shape]: ...
     def __setitem__(self, key: EllipsisType, value: Tile[Shape]) -> None: ...
 
-class OutRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
+class OutRefAt[
+    Shape: IntTuple,
+    ValidShape: IntTuple = Shape,
+    RowMaskAllowed: bool = Literal[False],
+]:
     @overload
     def __getitem__[Rows: IntVar, ColBlock: IntVar, Cols: IntVar, RowBlock: IntVar](
-        self: OutRefAt[[Rows, ColBlock], [Rows, Cols]],
-        key: tuple[HalfRowSlice[RowBlock], HalfRowSlice[ColBlock]],
-    ) -> RectOutputBlock[RowBlock, Rows, Cols, ColBlock]: ...
+        self: OutRefAt[[Rows, ColBlock], [Rows, Cols], Literal[True]],
+        key: tuple[SizedSlice[RowBlock], SizedSlice[ColBlock]],
+    ) -> TransformedRef[
+        [Rows, ColBlock],
+        [RowBlock, ColBlock],
+        Literal["out"],
+        [Rows, Cols],
+        Literal[True],
+    ]: ...
+    @overload
+    def __getitem__[
+        Rows: IntVar,
+        Padded: IntVar,
+        Valid: IntVar,
+        RowBlock: IntVar,
+        ColBlock: IntVar,
+    ](
+        self: OutRefAt[[Rows, Padded], [Rows, Valid]],
+        key: tuple[SizedSlice[RowBlock], SizedSlice[ColBlock]],
+    ) -> TransformedRef[
+        [Rows, Padded], [RowBlock, ColBlock], Literal["out"], [Rows, Valid]
+    ]: ...
     @overload
     def __getitem__[Rows: IntVar, Padded: IntVar, Valid: IntVar](
         self: OutRefAt[[Rows, Padded], [Rows, Valid]],
@@ -364,12 +379,12 @@ class OutRefAt[Shape: IntTuple, ValidShape: IntTuple = Shape]:
     ) -> TransformedRef[[Length], [Block], Literal["out"]]: ...
     @overload
     def __getitem__[Length: IntVar, Block: IntVar](
-        self: OutRefAt[[Length]], key: HalfRowSlice[Block]
+        self: OutRefAt[[Length]], key: SizedSlice[Block]
     ) -> TransformedRef[[Length], [Block], Literal["out"]]: ...
     @overload
     def __getitem__[Rows: IntVar, Cols: IntVar, Block: IntVar](
         self: OutRefAt[[Rows, Cols]],
-        key: tuple[HalfRowSlice[Block], slice[None, None, None]],
+        key: tuple[SizedSlice[Block], slice[None, None, None]],
     ) -> TransformedRef[[Rows, Cols], [Block, Cols], Literal["out"]]: ...
 
 class ProgramId[Axis: int](int): ...
@@ -405,55 +420,31 @@ def dot[Rows: IntVar, Inner: IntVar, Cols: IntVar](
 class BlockSpec[Shape: IntTuple, Layout: bool | str = Literal[False]]:
     @overload
     def __init__[Keys: IntVar, Dim: IntVar](
-        self: BlockSpec[[Keys, Dim], Literal["decode_kv"]],
+        self: BlockSpec[[Keys, Dim], Literal["squeezed3_grid2"]],
         block_shape: tuple[None, Int[Keys], Int[Dim]],
         index_map: Callable[[int, int], tuple[int, int, int]],
     ) -> None: ...
     @overload
-    def __init__[Heads: IntVar, Dim: IntVar](
-        self: BlockSpec[[Heads, Dim], Literal["decode_output"]],
-        block_shape: tuple[None, Int[Heads], Int[Dim]],
-        index_map: Callable[[int, int], tuple[int, int, int]],
-    ) -> None: ...
-    @overload
     def __init__(
-        self: BlockSpec[[], Literal["decode_bound"]],
+        self: BlockSpec[[], Literal["scalar_grid2"]],
         block_shape: tuple[()],
         index_map: Callable[[int, int], tuple[()]],
     ) -> None: ...
     @overload
     def __init__[Queries: IntVar, Dim: IntVar](
-        self: BlockSpec[[Queries, Dim], Literal["mha_query"]],
+        self: BlockSpec[[Queries, Dim], Literal["squeezed4_grid3"]],
         block_shape: tuple[None, Int[Queries], None, Int[Dim]],
         index_map: Callable[[int, int, int], tuple[int, int, int, int]],
     ) -> None: ...
     @overload
-    def __init__[Keys: IntVar, Dim: IntVar](
-        self: BlockSpec[[Keys, Dim], Literal["mha_kv"]],
-        block_shape: tuple[None, Int[Keys], None, Int[Dim]],
-        index_map: Callable[[int, int, int], tuple[int, int, int, int]],
-    ) -> None: ...
-    @overload
-    def __init__[Sequence: IntVar, Dim: IntVar](
-        self: BlockSpec[[Sequence, Dim], Literal["mha_backward_input"]],
-        block_shape: tuple[None, Int[Sequence], None, Int[Dim]],
-        index_map: Callable[[int, int, int], tuple[int, int, int, int]],
-    ) -> None: ...
-    @overload
-    def __init__[Block: IntVar, Dim: IntVar](
-        self: BlockSpec[[Block, Dim], Literal["mha_backward_output"]],
-        block_shape: tuple[None, Int[Block], None, Int[Dim]],
-        index_map: Callable[[int, int, int], tuple[int, int, int, int]],
-    ) -> None: ...
-    @overload
     def __init__[Queries: IntVar](
-        self: BlockSpec[[Queries], Literal["mha_lse"]],
+        self: BlockSpec[[Queries], Literal["squeezed3_axes01_grid3"]],
         block_shape: tuple[None, None, Int[Queries]],
         index_map: Callable[[int, int, int], tuple[int, int, int]],
     ) -> None: ...
     @overload
     def __init__[Sequence: IntVar](
-        self: BlockSpec[[Sequence], Literal["mha_segment"]],
+        self: BlockSpec[[Sequence], Literal["squeezed2_grid3"]],
         block_shape: tuple[None, Int[Sequence]],
         index_map: Callable[[int, int, int], tuple[int, int]],
     ) -> None: ...
@@ -471,13 +462,13 @@ class BlockSpec[Shape: IntTuple, Layout: bool | str = Literal[False]]:
     ) -> None: ...
     @overload
     def __init__[Inner: IntVar, ColBlock: IntVar](
-        self: BlockSpec[[Inner, ColBlock], Literal["ragged_group"]],
+        self: BlockSpec[[Inner, ColBlock], Literal["squeezed3_grid3"]],
         block_shape: tuple[None, Int[Inner], Int[ColBlock]],
         index_map: Callable[[int, int, int], tuple[int, int, int]],
     ) -> None: ...
     @overload
     def __init__(
-        self: BlockSpec[[], Literal["ragged_bound"]],
+        self: BlockSpec[[], Literal["scalar_squeezed_grid3"]],
         block_shape: tuple[None],
         index_map: Callable[[int, int, int], tuple[int]],
     ) -> None: ...
@@ -516,12 +507,6 @@ class BlockSpec[Shape: IntTuple, Layout: bool | str = Literal[False]]:
         self: BlockSpec[[Block], Literal[True]],
         block_shape: tuple[None, Int[Block]],
         index_map: Callable[[int, int], tuple[int, int]],
-    ) -> None: ...
-    @overload
-    def __init__[Rows: IntVar, Cols: IntVar](
-        self: BlockSpec[[Rows, Cols], Literal["reduction"]],
-        block_shape: tuple[None, Int[Rows], Int[Cols]],
-        index_map: Callable[[int, int, int], tuple[int, int, int]],
     ) -> None: ...
 
 def when(
@@ -574,13 +559,13 @@ def pallas_call[
     *,
     in_specs: tuple[
         BlockSpec[[HeadBlock, Dim]],
-        BlockSpec[[SplitKeys, Dim], Literal["decode_kv"]],
-        BlockSpec[[SplitKeys, Dim], Literal["decode_kv"]],
-        BlockSpec[[], Literal["decode_bound"]] | None,
-        BlockSpec[[], Literal["decode_bound"]] | None,
+        BlockSpec[[SplitKeys, Dim], Literal["squeezed3_grid2"]],
+        BlockSpec[[SplitKeys, Dim], Literal["squeezed3_grid2"]],
+        BlockSpec[[], Literal["scalar_grid2"]] | None,
+        BlockSpec[[], Literal["scalar_grid2"]] | None,
     ],
     out_specs: tuple[
-        BlockSpec[[HeadBlock, Dim], Literal["decode_output"]],
+        BlockSpec[[HeadBlock, Dim], Literal["squeezed3_grid2"]],
         BlockSpec[[HeadBlock], Literal[True]],
         BlockSpec[[HeadBlock], Literal[True]],
     ],
@@ -627,14 +612,14 @@ def pallas_call[
     ],
     *,
     in_specs: tuple[
-        BlockSpec[[QueryBlock, Dim], Literal["mha_query"]],
-        BlockSpec[[Keys, Dim], Literal["mha_kv"]],
-        BlockSpec[[Keys, Dim], Literal["mha_kv"]],
-        BlockSpec[[Keys], Literal["mha_segment"]] | None,
+        BlockSpec[[QueryBlock, Dim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys, Dim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys, Dim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys], Literal["squeezed2_grid3"]] | None,
     ],
     out_specs: tuple[
-        BlockSpec[[QueryBlock, Dim], Literal["mha_query"]],
-        BlockSpec[[QueryBlock], Literal["mha_lse"]],
+        BlockSpec[[QueryBlock, Dim], Literal["squeezed4_grid3"]],
+        BlockSpec[[QueryBlock], Literal["squeezed3_axes01_grid3"]],
     ],
     grid: tuple[GridSize[Queries, QueryBlock], Int[Batch], Int[Heads]],
     out_shape: tuple[
@@ -670,10 +655,10 @@ def pallas_call[
     ],
     *,
     in_specs: tuple[
-        BlockSpec[[QueryBlock, PaddedDim], Literal["mha_query"]],
-        BlockSpec[[QueryBlock, PaddedDim], Literal["mha_query"]],
+        BlockSpec[[QueryBlock, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[QueryBlock, PaddedDim], Literal["squeezed4_grid3"]],
     ],
-    out_specs: BlockSpec[[QueryBlock], Literal["mha_lse"]],
+    out_specs: BlockSpec[[QueryBlock], Literal["squeezed3_axes01_grid3"]],
     grid: tuple[GridSize[Queries, QueryBlock], Int[Batch], Int[Heads]],
     out_shape: ShapeDtypeStruct[[Batch, Heads, Queries]],
     interpret: bool = False,
@@ -710,19 +695,19 @@ def pallas_call[
     ],
     *,
     in_specs: tuple[
-        BlockSpec[[Queries, PaddedDim], Literal["mha_backward_input"]],
-        BlockSpec[[Keys, PaddedDim], Literal["mha_backward_input"]],
-        BlockSpec[[Keys, PaddedDim], Literal["mha_backward_input"]],
-        BlockSpec[[Keys], Literal["mha_segment"]] | None,
-        BlockSpec[[Queries, PaddedDim], Literal["mha_backward_input"]],
-        BlockSpec[[Queries, PaddedDim], Literal["mha_backward_input"]],
-        BlockSpec[[Queries], Literal["mha_lse"]],
-        BlockSpec[[Queries], Literal["mha_lse"]],
+        BlockSpec[[Queries, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Keys], Literal["squeezed2_grid3"]] | None,
+        BlockSpec[[Queries, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Queries, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[Queries], Literal["squeezed3_axes01_grid3"]],
+        BlockSpec[[Queries], Literal["squeezed3_axes01_grid3"]],
     ],
     out_specs: tuple[
-        BlockSpec[[QueryBlock, PaddedDim], Literal["mha_backward_output"]],
-        BlockSpec[[KeyBlock, PaddedDim], Literal["mha_backward_output"]],
-        BlockSpec[[KeyBlock, PaddedDim], Literal["mha_backward_output"]],
+        BlockSpec[[QueryBlock, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[KeyBlock, PaddedDim], Literal["squeezed4_grid3"]],
+        BlockSpec[[KeyBlock, PaddedDim], Literal["squeezed4_grid3"]],
     ],
     grid: tuple[Int[Batch], Int[Heads], GridSize[Keys, KeyBlock]],
     out_shape: tuple[
@@ -817,11 +802,11 @@ def pallas_call[
 ](
     body: Callable[
         [
-            RaggedLhsRef[Rows, Inner],
-            RaggedRhsRef[Inner, ColBlock],
+            BoundedInRef[Rows, Inner, Literal[1]],
+            BoundedInRef[Inner, ColBlock, Literal[0]],
             AxisBoundRef[Rows],
             AxisBoundRef[Rows],
-            ValidOutRef[[Rows, ColBlock], [Rows, Cols]],
+            ValidOutRef[[Rows, ColBlock], [Rows, Cols], Literal[True]],
         ],
         None,
     ],
@@ -829,9 +814,9 @@ def pallas_call[
     out_shape: ShapeDtypeStruct[[Rows, Cols]],
     in_specs: tuple[
         NoBlockSpec,
-        BlockSpec[[Inner, ColBlock], Literal["ragged_group"]],
-        BlockSpec[[], Literal["ragged_bound"]],
-        BlockSpec[[], Literal["ragged_bound"]],
+        BlockSpec[[Inner, ColBlock], Literal["squeezed3_grid3"]],
+        BlockSpec[[], Literal["scalar_squeezed_grid3"]],
+        BlockSpec[[], Literal["scalar_squeezed_grid3"]],
     ],
     out_specs: BlockSpec[[Rows, ColBlock]],
     grid: tuple[GridSize[Rows, RowBlock], GridSize[Cols, ColBlock], Int[Groups]],
@@ -1038,7 +1023,7 @@ def pallas_call[
     out_shape: ShapeDtypeStruct[[Rows, Cols]],
     *,
     grid: tuple[GridSize[Rows, RowBlock], GridSize[Cols, ColBlock], Int[Reduce]],
-    in_specs: list[BlockSpec[[RowBlock, ColBlock], Literal["reduction"]]],
+    in_specs: list[BlockSpec[[RowBlock, ColBlock], Literal["squeezed3_grid3"]]],
     out_specs: BlockSpec[[RowBlock, ColBlock]],
     interpret: bool = False,
 ) -> Callable[[Array[[Reduce, Rows, Cols]]], Array[[Rows, Cols]]]: ...

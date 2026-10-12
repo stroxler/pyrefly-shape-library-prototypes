@@ -22,7 +22,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_matrix
 
 M = IntVar("M")
@@ -59,10 +59,10 @@ def _stock_triton_kernel(
     stride_bn: Int[BN],
     stride_cm: Int[CM],
     stride_cn: Int[CN],
-    BLOCK_M: ConstExpr[Int[BM]],
-    BLOCK_N: ConstExpr[Int[BlockN]],
-    BLOCK_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
+    BLOCK_M: constexpr[Int[BM]],
+    BLOCK_N: constexpr[Int[BlockN]],
+    BLOCK_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
 ):
     pid = tl.program_id(0)
     num_pid_m = tl.cdiv(M, BLOCK_M)
@@ -108,11 +108,11 @@ def _skinny_atomic_kernel(
     stride_bn: Int[BN],
     stride_cm: Int[CM],
     stride_cn: Int[CN],
-    SPLIT_K: ConstExpr[Int[Split]],
-    BLOCK_M: ConstExpr[Int[BM]],
-    BLOCK_N: ConstExpr[Int[BlockN]],
-    BLOCK_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
+    SPLIT_K: constexpr[Int[Split]],
+    BLOCK_M: constexpr[Int[BM]],
+    BLOCK_N: constexpr[Int[BlockN]],
+    BLOCK_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
 ):
     pid = tl.program_id(0)
     pid_k = tl.program_id(1)
@@ -170,11 +170,11 @@ def _twopass_compute_kernel(
     stride_sm: Int[SM],
     stride_sn: Int[SN],
     stride_sk: tl.SplitStride[SK],
-    SPLIT_K: ConstExpr[Int[Split]],
-    BLOCK_M: ConstExpr[Int[BM]],
-    BLOCK_N: ConstExpr[Int[BlockN]],
-    BLOCK_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
+    SPLIT_K: constexpr[Int[Split]],
+    BLOCK_M: constexpr[Int[BM]],
+    BLOCK_N: constexpr[Int[BlockN]],
+    BLOCK_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
 ):
     pid = tl.program_id(0)
     pid_k = tl.program_id(1)
@@ -229,9 +229,9 @@ def _twopass_reduce_kernel(
     stride_sk: tl.SplitStride[SK],
     stride_cm: Int[CM],
     stride_cn: Int[CN],
-    SPLIT_K: ConstExpr[Int[Split]],
-    BLOCK_M: ConstExpr[Int[BM]],
-    BLOCK_N: ConstExpr[Int[BlockN]],
+    SPLIT_K: constexpr[Int[Split]],
+    BLOCK_M: constexpr[Int[BM]],
+    BLOCK_N: constexpr[Int[BlockN]],
 ):
     pid = tl.program_id(0)
     num_pid_n = tl.cdiv(N, BLOCK_N)

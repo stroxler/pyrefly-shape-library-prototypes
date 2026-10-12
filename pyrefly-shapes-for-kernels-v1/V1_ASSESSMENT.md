@@ -50,7 +50,7 @@ cover every stub-only annotation (notably some attention descriptors), so
 the checked adapter is the reliable boundary for those examples. The
 runtime pointer views are still the original Torch objects; they do not
 turn PyTorch tensors into actual Triton pointers.
-Triton's `ConstExpr` is runtime annotation metadata, not a separate
+Triton's `constexpr` is runtime annotation metadata, not a separate
 compile-time symbolic-integer proof in Pyrefly.
 Both paths reject overlapping writable tensor views. This check handles
 one- and two-dimensional strides, including column-major and padded rows;

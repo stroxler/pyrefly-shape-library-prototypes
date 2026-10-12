@@ -50,7 +50,7 @@ from triton.backends.compiler import GPUTarget
 from triton_examples.testing import compile_ttir
 from triton_library import tlt
 from triton_library.launch_layout import attention_preprocess_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import (
     checked_attention_backward_delta,
     checked_attention_backward_input,
@@ -104,18 +104,18 @@ def _attn_fwd_inner(
     desc_k: tl.tensor_descriptor[[Y, D], [D, 1], [BN, D], Literal["read_write"]],
     desc_v: tl.tensor_descriptor[[Y, D], [D, 1], [BN, D], Literal["read_write"]],  #
     offset_y: int,
-    dtype: ConstExpr[object],
+    dtype: constexpr[object],
     start_m: tl.ProgramId[Literal[0]],
     qk_scale: float,  #
-    BLOCK_M: ConstExpr[Int[BM]],
-    HEAD_DIM: ConstExpr[Int[D]],
-    BLOCK_N: ConstExpr[Int[BN]],  #
-    STAGE: ConstExpr[int],
+    BLOCK_M: constexpr[Int[BM]],
+    HEAD_DIM: constexpr[Int[D]],
+    BLOCK_N: constexpr[Int[BN]],  #
+    STAGE: constexpr[int],
     offs_m: tl.Offsets[[BM], [1], str, Literal[0]],
     offs_n: tl.Offsets[[BN], [1]],  #
-    N_CTX: ConstExpr[Int[NC]],
-    warp_specialize: ConstExpr[bool],
-    IS_HOPPER: ConstExpr[bool],
+    N_CTX: constexpr[Int[NC]],
+    warp_specialize: constexpr[bool],
+    IS_HOPPER: constexpr[bool],
 ):
     # range of values handled by this stage
     if STAGE == 1:
@@ -206,8 +206,8 @@ def _maybe_make_tensor_desc(
 def _attn_fwd(
     sm_scale: float,
     M: tl.OutPointer[[ZDim * HDim, NDim], [NDim, 1]],  #
-    Z: ConstExpr[Int[ZDim]],
-    H: ConstExpr[Int[HDim]],
+    Z: constexpr[Int[ZDim]],
+    H: constexpr[Int[HDim]],
     desc_q: tl.InOutPointer[[ZDim * HDim * NDim, D], [D, 1]]
     | tl.tensor_descriptor[
         [ZDim * HDim * NDim, D], [D, 1], [BM, D], Literal["read_write"]
@@ -224,14 +224,14 @@ def _attn_fwd(
     | tl.tensor_descriptor[
         [ZDim * HDim * NDim, D], [D, 1], [BM, D], Literal["read_write"]
     ],
-    N_CTX: ConstExpr[Int[NDim]],  #
-    HEAD_DIM: ConstExpr[Int[D]],  #
-    BLOCK_M: ConstExpr[Int[BM]],  #
-    BLOCK_N: ConstExpr[Int[BN]],  #
-    FP8_OUTPUT: ConstExpr[Literal[False]],  #
-    STAGE: ConstExpr[int],  #
-    warp_specialize: ConstExpr[bool],  #
-    IS_HOPPER: ConstExpr[bool],  #
+    N_CTX: constexpr[Int[NDim]],  #
+    HEAD_DIM: constexpr[Int[D]],  #
+    BLOCK_M: constexpr[Int[BM]],  #
+    BLOCK_N: constexpr[Int[BN]],  #
+    FP8_OUTPUT: constexpr[Literal[False]],  #
+    STAGE: constexpr[int],  #
+    warp_specialize: constexpr[bool],  #
+    IS_HOPPER: constexpr[bool],  #
 ):
     # fmt: on
     dtype = tl.float8e5 if FP8_OUTPUT else tl.float16
@@ -353,8 +353,8 @@ def _attn_bwd_preprocess(
     Z: Int[Batch],
     H: Int[Heads],
     N_CTX: Int[Tokens],  #
-    BLOCK_M: ConstExpr[Int[BM]],
-    HEAD_DIM: ConstExpr[Int[Dim]],  #
+    BLOCK_M: constexpr[Int[BM]],
+    HEAD_DIM: constexpr[Int[Dim]],  #
 ):
     off_m = tl.program_id(0) * BLOCK_M + tl.arange(0, BLOCK_M)
     off_hz = tl.program_id(1)
@@ -386,14 +386,14 @@ def _attn_bwd_dkdv(
     stride_d: Int[FeatureStride],  #
     H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
-    BLOCK_M1: ConstExpr[Int[BM]],  #
-    BLOCK_N1: ConstExpr[Int[BN]],  #
-    HEAD_DIM: ConstExpr[Int[Dim]],  #
+    BLOCK_M1: constexpr[Int[BM]],  #
+    BLOCK_N1: constexpr[Int[BN]],  #
+    HEAD_DIM: constexpr[Int[Dim]],  #
     start_n: int,
     start_m: int,
     num_steps: int,  #
-    MASK: ConstExpr[bool],
-    warp_specialize: ConstExpr[bool] = False,
+    MASK: constexpr[bool],
+    warp_specialize: constexpr[bool] = False,
 ):
     offs_m = start_m + tl.arange(0, BLOCK_M1)
     offs_n = start_n + tl.arange(0, BLOCK_N1)
@@ -448,15 +448,15 @@ def _attn_bwd_dq(
     stride_d: Int[FeatureStride],  #
     H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],  #
-    BLOCK_M2: ConstExpr[Int[BM]],  #
-    BLOCK_N2: ConstExpr[Int[BN]],  #
-    HEAD_DIM: ConstExpr[Int[Dim]],
+    BLOCK_M2: constexpr[Int[BM]],  #
+    BLOCK_N2: constexpr[Int[BN]],  #
+    HEAD_DIM: constexpr[Int[Dim]],
     # Filled in by the wrapper.
     start_m: int,
     start_n: int,
     num_steps: int,  #
-    MASK: ConstExpr[bool],
-    warp_specialize: ConstExpr[bool] = False,
+    MASK: constexpr[bool],
+    warp_specialize: constexpr[bool] = False,
 ):
     offs_m = start_m + tl.arange(0, BLOCK_M2)
     offs_n = start_n + tl.arange(0, BLOCK_N2)
@@ -511,14 +511,14 @@ def _attn_bwd(
     stride_d: Int[1],
     H: tl.Divisor[Heads],
     N_CTX: Int[Tokens],
-    BLOCK_M1: ConstExpr[Int[BM1]],
-    BLOCK_N1: ConstExpr[Int[BN1]],
-    BLOCK_M2: ConstExpr[Int[BM2]],
-    BLOCK_N2: ConstExpr[Int[BN2]],
-    BLK_SLICE_FACTOR: ConstExpr[Int[SliceFactor]],
-    HEAD_DIM: ConstExpr[Int[Dim]],
-    CAUSAL: ConstExpr[bool],
-    warp_specialize: ConstExpr[bool] = False,
+    BLOCK_M1: constexpr[Int[BM1]],
+    BLOCK_N1: constexpr[Int[BN1]],
+    BLOCK_M2: constexpr[Int[BM2]],
+    BLOCK_N2: constexpr[Int[BN2]],
+    BLK_SLICE_FACTOR: constexpr[Int[SliceFactor]],
+    HEAD_DIM: constexpr[Int[Dim]],
+    CAUSAL: constexpr[bool],
+    warp_specialize: constexpr[bool] = False,
 ):
     LN2: tl.constexpr = 0.6931471824645996  # = ln(2)  # pyrefly: ignore[bad-assignment]
 

@@ -21,7 +21,7 @@ from triton.backends.compiler import GPUTarget
 
 from triton_examples.testing import compile_ttir
 from triton_library.launch_layout import attention_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import checked_attention_input, checked_attention_stats
 
 BM = IntVar("BM")
@@ -48,18 +48,18 @@ def _attn_fwd_inner(
     desc_k: tl.tensor_descriptor[[Y, D], [D, 1], [BN, D], Literal["read_write"]],
     desc_v: tl.tensor_descriptor[[Y, D], [D, 1], [BN, D], Literal["read_write"]],  #
     offset_y: int,
-    dtype: ConstExpr[object],
+    dtype: constexpr[object],
     start_m: tl.ProgramId[Literal[0]],
     qk_scale: float,  #
-    BLOCK_M: ConstExpr[Int[BM]],
-    HEAD_DIM: ConstExpr[Int[D]],
-    BLOCK_N: ConstExpr[Int[BN]],  #
-    STAGE: ConstExpr[int],
+    BLOCK_M: constexpr[Int[BM]],
+    HEAD_DIM: constexpr[Int[D]],
+    BLOCK_N: constexpr[Int[BN]],  #
+    STAGE: constexpr[int],
     offs_m: tl.Offsets[[BM], [1], str, Literal[0]],
     offs_n: tl.Offsets[[BN], [1]],  #
-    N_CTX: ConstExpr[Int[NC]],
-    warp_specialize: ConstExpr[bool],
-    IS_HOPPER: ConstExpr[bool],
+    N_CTX: constexpr[Int[NC]],
+    warp_specialize: constexpr[bool],
+    IS_HOPPER: constexpr[bool],
 ):
     # range of values handled by this stage
     if STAGE == 1:
@@ -146,8 +146,8 @@ def _maybe_make_tensor_desc(
 def _attn_fwd(
     sm_scale: float,
     M: tl.OutPointer[[ZDim * HDim, NDim], [NDim, 1]],  #
-    Z: ConstExpr[Int[ZDim]],
-    H: ConstExpr[Int[HDim]],
+    Z: constexpr[Int[ZDim]],
+    H: constexpr[Int[HDim]],
     desc_q: tl.InOutPointer[[ZDim * HDim * NDim, D], [D, 1]]
     | tl.tensor_descriptor[
         [ZDim * HDim * NDim, D], [D, 1], [BM, D], Literal["read_write"]
@@ -164,14 +164,14 @@ def _attn_fwd(
     | tl.tensor_descriptor[
         [ZDim * HDim * NDim, D], [D, 1], [BM, D], Literal["read_write"]
     ],
-    N_CTX: ConstExpr[Int[NDim]],  #
-    HEAD_DIM: ConstExpr[Int[D]],  #
-    BLOCK_M: ConstExpr[Int[BM]],  #
-    BLOCK_N: ConstExpr[Int[BN]],  #
-    FP8_OUTPUT: ConstExpr[Literal[False]],  #
-    STAGE: ConstExpr[int],  #
-    warp_specialize: ConstExpr[bool],  #
-    IS_HOPPER: ConstExpr[bool],  #
+    N_CTX: constexpr[Int[NDim]],  #
+    HEAD_DIM: constexpr[Int[D]],  #
+    BLOCK_M: constexpr[Int[BM]],  #
+    BLOCK_N: constexpr[Int[BN]],  #
+    FP8_OUTPUT: constexpr[Literal[False]],  #
+    STAGE: constexpr[int],  #
+    warp_specialize: constexpr[bool],  #
+    IS_HOPPER: constexpr[bool],  #
 ):
     dtype = tl.float8e5 if FP8_OUTPUT else tl.float16
     tl.static_assert(BLOCK_N <= HEAD_DIM)

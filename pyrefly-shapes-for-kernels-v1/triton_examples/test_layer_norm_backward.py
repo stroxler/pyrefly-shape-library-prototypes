@@ -13,7 +13,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import row_output, tiled_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import (
     as_host_tensor,
     checked_group_locks,
@@ -44,8 +44,8 @@ def _layer_norm_bwd_dx_fused(
     Lock: tl.LockArrayPointer[Groups, int],
     stride: Int[Stride],
     N: Int[Cols],
-    GROUP_SIZE_M: ConstExpr[tl.Divisor[Groups]],
-    BLOCK_SIZE_N: ConstExpr[Int[Block]],
+    GROUP_SIZE_M: constexpr[tl.Divisor[Groups]],
+    BLOCK_SIZE_N: constexpr[Int[Block]],
 ):
     # Map the program id to the elements of X, DX, and DY it should compute.
     row = tl.program_id(0)
@@ -110,8 +110,8 @@ def _layer_norm_bwd_dwdb(
     FINAL_DB: tlt.OutPointer[[Cols], [1]],
     M: Int[Groups],
     N: Int[Cols],
-    BLOCK_SIZE_M: ConstExpr[Int[BlockM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
+    BLOCK_SIZE_M: constexpr[Int[BlockM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
 ):
     # Map the program id to the elements of DW and DB it should compute.
     pid = tl.program_id(0)

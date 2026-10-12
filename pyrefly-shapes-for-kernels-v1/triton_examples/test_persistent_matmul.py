@@ -17,7 +17,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_matrix
 
 M = IntVar("M")
@@ -66,11 +66,11 @@ def matmul_kernel_persistent(
     stride_bn: Int[BN],
     stride_cm: Int[CM],
     stride_cn: Int[CN],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
-    NUM_SMS: ConstExpr[Int[SMs]],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
+    BLOCK_SIZE_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
+    NUM_SMS: constexpr[Int[SMs]],
 ):
     start_pid = tl.program_id(axis=0)
     num_pid_m = tl.cdiv(M, BLOCK_SIZE_M)

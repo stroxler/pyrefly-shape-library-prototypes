@@ -10,7 +10,7 @@ from shape_extensions import Int, IntVar
 
 from triton_examples.testing import compile_ttir
 from triton_library import tlt
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 
 N = IntVar("N")
 Stride = IntVar("Stride")
@@ -28,7 +28,7 @@ def copy_strided_kernel(
     output_ptr: tlt.OutPointer[[N], [1]],
     n_elements: Int[N],
     input_stride: Int[Stride],
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
 ):
     offsets = tl.program_id(0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
     mask = offsets < n_elements
@@ -45,8 +45,8 @@ def copy_strided_matrix_kernel(
     output_row_stride: Int[OutputStride],
     n_rows: Int[Rows],
     n_cols: Int[Cols],
-    BLOCK_SIZE: ConstExpr[Int[Block]],
-    num_stages: ConstExpr[int],
+    BLOCK_SIZE: constexpr[Int[Block]],
+    num_stages: constexpr[int],
 ):
     for row in tl.range(
         tl.program_id(0), n_rows, tl.num_programs(0), num_stages=num_stages

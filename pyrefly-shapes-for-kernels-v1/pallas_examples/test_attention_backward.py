@@ -544,6 +544,23 @@ if TYPE_CHECKING:
             pl.Tile[[Rows, Cols]],
         )
 
+    def check_padded_rectangle[
+        Rows: IntVar,
+        Block: IntVar,
+        Padded: IntVar,
+        HeadDim: IntVar,
+    ](
+        output: pl.ValidOutRef[[Rows, Padded], [Rows, HeadDim]],
+        block: Int[Block],
+        padded: Int[Padded],
+        value: pl.Tile[[Block, Padded]],
+        row_mask: pl.Mask[[Block, 1], [Rows, 1]],
+        full_mask: pl.Mask[[Block, Padded], [Rows, HeadDim]],
+    ) -> None:
+        selected = output.at[pl.ds(0, block), pl.ds(0, padded)]
+        plgpu.store(selected, value, mask=full_mask)
+        plgpu.store(selected, value, mask=row_mask)  # pyrefly: ignore[no-matching-overload]
+
     def typed_host_boundary[
         B: IntVar,
         Q: IntVar,

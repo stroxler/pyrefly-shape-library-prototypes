@@ -11,7 +11,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import row_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_matrix, checked_vector
 
 Rows = IntVar("Rows")
@@ -31,7 +31,7 @@ def _layer_norm_fwd_fused(
     stride: Int[Stride],  # how much to increase the pointer when moving by 1 row
     N: Int[Cols],  # number of columns in X
     eps: float,  # epsilon to avoid division by zero
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
 ):
     # Map the program id to the row of X and Y it should compute.
     row = tl.program_id(0)

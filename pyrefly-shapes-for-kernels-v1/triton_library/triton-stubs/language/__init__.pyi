@@ -17,7 +17,11 @@ from shape_extensions import (
     broadcast,
 )
 
-from triton_library._shapes import insert_extent, insert_step, scale_steps
+from triton_library._shapes import (
+    insert_extent,
+    insert_step,
+    scale_steps,
+)
 from triton_library.tlt import InOutPointer, InPointer, OutPointer
 
 from . import extra, math
@@ -416,21 +420,21 @@ class PackedScaleTile[Logical: IntTuple, Physical: IntTuple, Stage: str]:
         [BR, BK], [BR // 32, 2, 16, int, 2, 4, 1], Literal["reordered16"]
     ]: ...
     @overload
-    def reshape[BR: IntVar, BK: IntVar](
+    def reshape[BR: IntVar, BK: IntVar, Scale: IntVar](
         self: PackedScaleTile[
             [BR, BK], [BR // 32, 32, int, 4, 2, 1], Literal["reordered32"]
         ],
         rows: Int[BR],
-        scales: int,
-    ) -> tensor[[BR, BK // 32]]: ...
+        scales: Int[Scale],
+    ) -> tensor[[BR, Scale]]: ...
     @overload
-    def reshape[BR: IntVar, BK: IntVar](
+    def reshape[BR: IntVar, BK: IntVar, Scale: IntVar](
         self: PackedScaleTile[
             [BR, BK], [BR // 32, 2, 16, int, 2, 4, 1], Literal["reordered16"]
         ],
         rows: Int[BR],
-        scales: int,
-    ) -> tensor[[BR, BK // 32]]: ...
+        scales: Int[Scale],
+    ) -> tensor[[BR, Scale]]: ...
 
 class Divisor[Factor: IntVar](int): ...
 

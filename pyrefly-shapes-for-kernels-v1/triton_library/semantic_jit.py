@@ -17,7 +17,7 @@ from triton.runtime.jit import JITFunction
 from triton_library import tlt
 from triton_library.torch_views import validate_output_nonoverlap
 
-type ConstExpr[T] = Annotated[T, "triton.constexpr"]
+type constexpr[T] = Annotated[T, "triton.constexpr"]
 
 
 class SemanticKernel[F: Callable[..., object]]:
@@ -44,8 +44,8 @@ def strip_semantic_annotations[F: Callable[..., object]](fn: F) -> F:
         name: tl.constexpr
         for name, annotation in fn.__annotations__.items()
         if (
-            (isinstance(annotation, str) and annotation.startswith("ConstExpr["))
-            or get_origin(annotation) is ConstExpr
+            (isinstance(annotation, str) and annotation.startswith("constexpr["))
+            or get_origin(annotation) is constexpr
             or (
                 get_origin(annotation) is Annotated
                 and "triton.constexpr" in get_args(annotation)[1:]
@@ -80,7 +80,7 @@ def _triton_source(source: str) -> str:
         is_constexpr = (
             isinstance(annotation, ast.Subscript)
             and isinstance(annotation.value, ast.Name)
-            and annotation.value.id == "ConstExpr"
+            and annotation.value.id == "constexpr"
         )
         assert annotation.end_lineno is not None
         assert annotation.end_col_offset is not None
@@ -157,7 +157,7 @@ def _validate_pointer_arguments(
 
     for name, value in bound.arguments.items():
         annotation = annotations.get(name)
-        if get_origin(annotation) is ConstExpr:
+        if get_origin(annotation) is constexpr:
             annotation = get_args(annotation)[0]
         if get_origin(annotation) is Int:
             if type(value) is not int:
@@ -169,13 +169,13 @@ def semantic_jit[F: Callable[..., object]](fn: F) -> SemanticKernel[F]:
     """Translate semantic annotations for both the compiler and interpreter."""
     # Postponed annotations need evaluation only for runtime-checkable markers,
     # including direct imports or aliases of those marker classes.
-    runtime_markers = (tlt.InPointer, tlt.OutPointer, tlt.InOutPointer, Int, ConstExpr)
+    runtime_markers = (tlt.InPointer, tlt.OutPointer, tlt.InOutPointer, Int, constexpr)
 
     def runtime_annotation(annotation: object) -> object:
         if not isinstance(annotation, str):
             return annotation
-        if annotation.startswith("ConstExpr[tl.Divisor["):
-            return ConstExpr[int]
+        if annotation.startswith("constexpr[tl.Divisor["):
+            return constexpr[int]
         root = annotation.split("[", 1)[0]
         if annotation.startswith(
             (
@@ -183,7 +183,7 @@ def semantic_jit[F: Callable[..., object]](fn: F) -> SemanticKernel[F]:
                 "tlt.OutPointer[",
                 "tlt.InOutPointer[",
                 "Int[",
-                "ConstExpr[",
+                "constexpr[",
             )
         ) or any(fn.__globals__.get(root) is marker for marker in runtime_markers):
             return eval(annotation, fn.__globals__)

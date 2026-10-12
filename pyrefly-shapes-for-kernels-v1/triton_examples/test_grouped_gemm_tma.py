@@ -17,7 +17,7 @@ from shape_extensions import Int, IntVar
 from triton.backends.compiler import GPUTarget
 
 from triton_examples.testing import compile_ttir
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 
 Groups = IntVar("Groups")
 BM = IntVar("BM")
@@ -33,11 +33,11 @@ def grouped_matmul_tma_kernel(
     group_gemm_sizes: "tl.PackedIntTable[Groups, 3]",
     g_lds: "tl.PackedIntTable[Groups, 3]",
     group_size: Int[Groups],
-    NUM_SM: ConstExpr[int],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BK]],
-    FP8: ConstExpr[bool],
+    NUM_SM: constexpr[int],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BN]],
+    BLOCK_SIZE_K: constexpr[Int[BK]],
+    FP8: constexpr[bool],
 ):
     dtype = tl.float8e4nv if FP8 else tl.float16
     tile_idx = tl.program_id(0)

@@ -41,7 +41,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import tlt
 from triton_library.launch_layout import attention_preprocess_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import (
     checked_attention_backward_delta,
     checked_attention_backward_input,
@@ -62,8 +62,8 @@ def _attn_bwd_preprocess(
     Z: Int[Batch],
     H: Int[Heads],
     N_CTX: Int[Tokens],  #
-    BLOCK_M: ConstExpr[Int[BM]],
-    HEAD_DIM: ConstExpr[Int[Dim]],  #
+    BLOCK_M: constexpr[Int[BM]],
+    HEAD_DIM: constexpr[Int[Dim]],  #
 ):
     off_m = tl.program_id(0) * BLOCK_M + tl.arange(0, BLOCK_M)
     off_hz = tl.program_id(1)

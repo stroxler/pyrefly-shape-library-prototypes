@@ -2,15 +2,18 @@
 
 `semantic_jit.py` translates static-only semantic annotations into Triton's
 runtime signature and source. It strips both parameter and return annotations
-from the source Triton compiles, while retaining compile-time `ConstExpr`
+from the source Triton compiles, while retaining compile-time `constexpr`
 markers. Its static `SemanticKernel` adapter keeps the
 decorated function signature for grid-indexed launches; a JIT function is
-still the actual runtime object. With runtime-checkable pointer annotations,
+still the actual runtime object.
+`constexpr[T]` is a shape-aware alias imported from `semantic_jit`, not a
+monkey-patch of `tl.constexpr`. The adapter presents it to Triton as the
+ordinary `tl.constexpr` annotation. With runtime-checkable pointer annotations,
 including postponed `tlt.InPointer`, `tlt.OutPointer`, and `tlt.InOutPointer`
 annotations, a pre-run
 hook checks actual Torch shapes, strides, and matching scalar arguments for
 both JIT and interpreter launches. It also checks `Int[...]` inside
-`ConstExpr[...]` and permits unannotated parameters. Postponed annotations
+`constexpr[...]` and permits unannotated parameters. Postponed annotations
 recognize direct imports/aliases of those marker classes as well as their
 `tlt.*` spelling, but not arbitrary indirect type aliases. Stub-only
 pointer forms that cannot be evaluated at runtime do not register this
@@ -119,7 +122,11 @@ compute permutations and check concrete element counts, but cannot enforce a
 symbolic reshape product or a rank-dependent order in a parameter annotation.
 Packed-scale reshapes and permutations additionally track physical layout;
 `../triton_examples/test_block_scaled_matmul.py` rejects an incorrect order
-and an invalid reshape stage.
+and an invalid reshape stage. The final scale reshape retains its supplied
+extent, rather than claiming it equals the logical K extent when the kernel's
+intermediate scale-group count is only typed `int`. Host validation checks
+the packed allocation and scale-array shapes; a general product-checked
+reshape remains a separate type-system experiment.
 For rank-two matrix pointers, column offsets require a prior row selection:
 `x_row = X + row * stride` produces a rank-one pointer. Rebinding annotated
 parameters with `+=` would retain their declared rank, so these examples use

@@ -27,7 +27,7 @@ from triton_examples.test_persistent_matmul import _compute_pid
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_matrix
 
 M = IntVar("M")
@@ -60,10 +60,10 @@ def matmul_kernel(
     stride_bn: Int[BN],
     stride_cm: Int[CM],
     stride_cn: Int[CN],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
+    BLOCK_SIZE_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
 ):
     pid = tl.program_id(axis=0)
     num_pid_m = tl.cdiv(M, BLOCK_SIZE_M)
@@ -118,12 +118,12 @@ def matmul_kernel_tma(
     M: Int[M],
     N: Int[N],
     K: Int[K],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
-    FP8_OUTPUT: ConstExpr[bool],
-    WARP_SPECIALIZE: ConstExpr[bool],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
+    BLOCK_SIZE_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
+    FP8_OUTPUT: constexpr[bool],
+    WARP_SPECIALIZE: constexpr[bool],
 ):
     dtype = tl.float8e4nv if FP8_OUTPUT else tl.float16
 
@@ -165,14 +165,14 @@ def matmul_kernel_tma_persistent(
     M: Int[M],
     N: Int[N],
     K: Int[K],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
-    FP8_OUTPUT: ConstExpr[bool],
-    EPILOGUE_SUBTILE: ConstExpr[bool],
-    NUM_SMS: ConstExpr[Int[SMs]],
-    WARP_SPECIALIZE: ConstExpr[bool],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
+    BLOCK_SIZE_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
+    FP8_OUTPUT: constexpr[bool],
+    EPILOGUE_SUBTILE: constexpr[bool],
+    NUM_SMS: constexpr[Int[SMs]],
+    WARP_SPECIALIZE: constexpr[bool],
 ):
     dtype = tl.float8e4nv if FP8_OUTPUT else tl.float16
     start_pid = tl.program_id(axis=0)
@@ -235,14 +235,14 @@ def matmul_kernel_descriptor_persistent(
     M: Int[M],
     N: Int[N],
     K: Int[K],
-    BLOCK_SIZE_M: ConstExpr[Int[BM]],
-    BLOCK_SIZE_N: ConstExpr[Int[BlockN]],
-    BLOCK_SIZE_K: ConstExpr[Int[BlockK]],
-    GROUP_SIZE_M: ConstExpr[Int[Group]],
-    EPILOGUE_SUBTILE: ConstExpr[bool],
-    NUM_SMS: ConstExpr[Int[SMs]],
-    WARP_SPECIALIZE: ConstExpr[bool],
-    FLATTEN: ConstExpr[bool],
+    BLOCK_SIZE_M: constexpr[Int[BM]],
+    BLOCK_SIZE_N: constexpr[Int[BlockN]],
+    BLOCK_SIZE_K: constexpr[Int[BlockK]],
+    GROUP_SIZE_M: constexpr[Int[Group]],
+    EPILOGUE_SUBTILE: constexpr[bool],
+    NUM_SMS: constexpr[Int[SMs]],
+    WARP_SPECIALIZE: constexpr[bool],
+    FLATTEN: constexpr[bool],
 ):
     # Matmul using TMA and device-side descriptor creation
     dtype = c_ptr.dtype.element_ty

@@ -6,10 +6,8 @@
 from typing import Literal, overload
 
 from jax.experimental.pallas import (
+    BoundedInRefSlice,
     Mask,
-    RaggedLhsSlice,
-    RaggedRhsSlice,
-    RectOutputBlock,
     Tile,
     TransformedRef,
     ValidInRef,
@@ -98,32 +96,49 @@ def store[Length: IntVar, Block: IntVar](
 ) -> None: ...
 @overload
 def load[RowBlock: IntVar, InnerBlock: IntVar, Inner: IntVar](
-    ref: RaggedLhsSlice[RowBlock, InnerBlock, Inner],
+    ref: BoundedInRefSlice[[RowBlock, InnerBlock], Inner, Literal[1]],
     *,
     mask: Mask[[1, InnerBlock], [1, Inner]],
     other: float,
 ) -> Tile[[RowBlock, InnerBlock]]: ...
 @overload
 def load[InnerBlock: IntVar, ColBlock: IntVar, Inner: IntVar](
-    ref: RaggedRhsSlice[InnerBlock, ColBlock, Inner],
+    ref: BoundedInRefSlice[[InnerBlock, ColBlock], Inner, Literal[0]],
     *,
     mask: Mask[[InnerBlock, 1], [Inner, 1]],
     other: float,
 ) -> Tile[[InnerBlock, ColBlock]]: ...
 @overload
-def load[RowBlock: IntVar, InnerBlock: IntVar, Inner: IntVar](
-    ref: RaggedLhsSlice[RowBlock, InnerBlock, Inner],
-) -> Tile[[RowBlock, InnerBlock]]: ...
-@overload
-def load[InnerBlock: IntVar, ColBlock: IntVar, Inner: IntVar](
-    ref: RaggedRhsSlice[InnerBlock, ColBlock, Inner],
-) -> Tile[[InnerBlock, ColBlock]]: ...
+def load[Shape: IntTuple, Bound: IntVar, Axis: int](
+    ref: BoundedInRefSlice[Shape, Bound, Axis],
+) -> Tile[Shape]: ...
 @overload
 def store[RowBlock: IntVar, Rows: IntVar, Cols: IntVar, ColBlock: IntVar](
-    ref: RectOutputBlock[RowBlock, Rows, Cols, ColBlock],
+    ref: TransformedRef[
+        [Rows, ColBlock],
+        [RowBlock, ColBlock],
+        Literal["out"],
+        [Rows, Cols],
+        Literal[True],
+    ],
     value: Tile[[RowBlock, ColBlock]],
     *,
     mask: Mask[[RowBlock, 1], [Rows, 1]] | Mask[[RowBlock, ColBlock], [Rows, Cols]],
+) -> None: ...
+@overload
+def store[
+    RowBlock: IntVar,
+    Rows: IntVar,
+    Valid: IntVar,
+    Padded: IntVar,
+    ColBlock: IntVar,
+](
+    ref: TransformedRef[
+        [Rows, Padded], [RowBlock, ColBlock], Literal["out"], [Rows, Valid]
+    ],
+    value: Tile[[RowBlock, ColBlock]],
+    *,
+    mask: Mask[[RowBlock, ColBlock], [Rows, Valid]],
 ) -> None: ...
 @overload
 def load[Rows: IntVar, Cols: IntVar, RowBlock: IntVar, ColBlock: IntVar](

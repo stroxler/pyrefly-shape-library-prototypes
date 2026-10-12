@@ -211,10 +211,10 @@ def decode_partials[
         raise ValueError("Decode splits and blocks need whole supported GPU tiles")
 
     q_spec: pl.BlockSpec[[BH, D]] = pl.BlockSpec((block_h, dim), lambda i, j: (i, 0))
-    kv_spec: pl.BlockSpec[[SK, D], Literal["decode_kv"]] = pl.BlockSpec(
+    kv_spec: pl.BlockSpec[[SK, D], Literal["squeezed3_grid2"]] = pl.BlockSpec(
         (None, split_keys, dim), lambda i, j: (j, 0, 0)
     )
-    out_spec: pl.BlockSpec[[BH, D], Literal["decode_output"]] = pl.BlockSpec(
+    out_spec: pl.BlockSpec[[BH, D], Literal["squeezed3_grid2"]] = pl.BlockSpec(
         (None, block_h, dim), lambda i, j: (j, i, 0)
     )
     residual_spec: pl.BlockSpec[[BH], Literal[True]] = pl.BlockSpec(

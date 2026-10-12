@@ -8,7 +8,7 @@ from types import EllipsisType
 from typing import Literal, overload
 
 from jax import Array, Float16Array, ShapeDtypeStruct
-from jax.experimental.pallas import HalfRowSlice, Tile
+from jax.experimental.pallas import SizedSlice, Tile
 from shape_extensions import Int, IntVar
 
 class GmemInRef[Rows: IntVar, Cols: IntVar]: ...
@@ -53,7 +53,7 @@ class GmemOutRef[Rows: IntVar, Cols: IntVar]:
 
 class GmemOutAt[Rows: IntVar, Cols: IntVar]:
     def __getitem__[RowTile: IntVar, ColTile: IntVar](
-        self, key: tuple[HalfRowSlice[RowTile], HalfRowSlice[ColTile]]
+        self, key: tuple[SizedSlice[RowTile], SizedSlice[ColTile]]
     ) -> GmemTile[RowTile, ColTile]: ...
 
 class GmemTile[Rows: IntVar, Cols: IntVar]: ...

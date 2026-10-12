@@ -32,11 +32,11 @@ Groups = IntVar("Groups")
 
 
 def _triton_ragged_dot_kernel(
-    a_ref: pl.RaggedLhsRef[Rows, Inner],
-    b_ref: pl.RaggedRhsRef[Inner, ColumnBlock],
+    a_ref: pl.BoundedInRef[Rows, Inner, Literal[1]],
+    b_ref: pl.BoundedInRef[Inner, ColumnBlock, Literal[0]],
     lo_ref: pl.AxisBoundRef[Rows],
     hi_ref: pl.AxisBoundRef[Rows],
-    out_ref: pl.ValidOutRef[[Rows, ColumnBlock], [Rows, Columns]],
+    out_ref: pl.ValidOutRef[[Rows, ColumnBlock], [Rows, Columns], Literal[True]],
     *,
     block_m: Int[RowBlock],
     block_k: Int[InnerBlock],
@@ -123,11 +123,11 @@ def grouped_ragged_dot[
     boundaries = jnp.cumulative_sum(group_sizes, include_initial=True)
 
     def kernel(
-        a_ref: pl.RaggedLhsRef[M, K],
-        b_ref: pl.RaggedRhsRef[K, BN],
+        a_ref: pl.BoundedInRef[M, K, Literal[1]],
+        b_ref: pl.BoundedInRef[K, BN, Literal[0]],
         lo_ref: pl.AxisBoundRef[M],
         hi_ref: pl.AxisBoundRef[M],
-        out_ref: pl.ValidOutRef[[M, BN], [M, N]],
+        out_ref: pl.ValidOutRef[[M, BN], [M, N], Literal[True]],
     ) -> None:
         _triton_ragged_dot_kernel(
             a_ref,
@@ -205,6 +205,37 @@ class RaggedDotTest(unittest.TestCase):
 
 
 if TYPE_CHECKING:
+
+    def check_bounded_reduction_axes[
+        Rows: IntVar,
+        Inner: IntVar,
+        Cols: IntVar,
+        RowBlock: IntVar,
+        InnerBlock: IntVar,
+        ColBlock: IntVar,
+    ](
+        lhs: pl.BoundedInRef[Rows, Inner, Literal[1]],
+        rhs: pl.BoundedInRef[Inner, Cols, Literal[0]],
+        row_block: Int[RowBlock],
+        inner_block: Int[InnerBlock],
+        col_block: Int[ColBlock],
+        lhs_mask: pl.Mask[[1, InnerBlock], [1, Inner]],
+        rhs_mask: pl.Mask[[InnerBlock, 1], [Inner, 1]],
+    ) -> None:
+        left = lhs.at[pl.ds(0, row_block), pl.ds(0, inner_block)]
+        right = rhs.at[pl.ds(0, inner_block), pl.ds(0, col_block)]
+        assert_type(
+            left,
+            pl.BoundedInRefSlice[[RowBlock, InnerBlock], Inner, Literal[1]],
+        )
+        assert_type(
+            right,
+            pl.BoundedInRefSlice[[InnerBlock, ColBlock], Inner, Literal[0]],
+        )
+        plgpu.load(left, mask=lhs_mask, other=0.0)
+        plgpu.load(right, mask=rhs_mask, other=0.0)
+        plgpu.load(left, mask=rhs_mask, other=0.0)  # pyrefly: ignore[no-matching-overload]
+        plgpu.load(right, mask=lhs_mask, other=0.0)  # pyrefly: ignore[no-matching-overload]
 
     def check_rank_generic_at[
         Batch: IntVar,
@@ -354,7 +385,7 @@ if TYPE_CHECKING:
         BN: IntVar,
         Other: IntVar,
     ](
-        output: pl.ValidOutRef[[M, BN], [M, N]],
+        output: pl.ValidOutRef[[M, BN], [M, N], Literal[True]],
         bounds: pl.AxisBoundRef[M],
         row_block: Int[BM],
         col_block: Int[BN],
@@ -367,7 +398,10 @@ if TYPE_CHECKING:
     ) -> None:
         assert_type(row_indices < bounds[()], pl.Mask[[BM], [M]])
         block = output.at[pl.ds(0, row_block), pl.ds(0, col_block)]
-        assert_type(block, pl.RectOutputBlock[BM, M, N, BN])
+        assert_type(
+            block,
+            pl.TransformedRef[[M, BN], [BM, BN], Literal["out"], [M, N], Literal[True]],
+        )
         plgpu.store(block, values, mask=row_mask)
         plgpu.store(block, values, mask=full_mask)
         plgpu.store(block, values, mask=wrong_row)  # pyrefly: ignore[no-matching-overload]

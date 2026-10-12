@@ -13,7 +13,7 @@ from triton.runtime import driver
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import GridStrideOutputLayout, grid_stride_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_matrix
 
 Rows = IntVar("Rows")
@@ -31,8 +31,8 @@ def softmax_kernel(
     output_row_stride: Int[OutputStride],
     n_rows: Int[Rows],
     n_cols: Int[Cols],
-    BLOCK_SIZE: ConstExpr[Int[Block]],
-    num_stages: ConstExpr[int],
+    BLOCK_SIZE: constexpr[Int[Block]],
+    num_stages: constexpr[int],
 ):
     # starting row of the program
     row_start = tl.program_id(0)

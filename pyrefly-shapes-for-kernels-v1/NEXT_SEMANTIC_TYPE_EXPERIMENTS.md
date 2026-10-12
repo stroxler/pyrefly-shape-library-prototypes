@@ -83,3 +83,28 @@ The aim is fewer kernel-specific factories with *at least* the current shape
 guarantees, not fewer lines of wrapper code. Runtime checks alone cannot
 establish that arbitrary Python index-map callbacks return the intended
 coordinates or that the kernel writes every output tile.
+
+## 4. Replace specialized signatures without weakening negative checks
+
+The Pallas `BlockSpec` constructor uses structural tags for squeezed axes and
+index-map arity, but direct `pallas_call` overloads still specify complete
+kernel/spec/host tuples. `binding_layout` validates host axes and grid sizes
+at runtime but does not check an arbitrary kernel's Ref signature. A
+type-level mapping over heterogeneous input and
+output tuples, or a narrow Pyrefly hook for checking a layout against the
+kernel signature, is needed to replace the overloads without admitting
+wrong-axis or wrong-output-shape calls.
+
+Triton's `tensor.reshape`/`trans`, `tl.reshape`/`permute`, descriptor offsets,
+and packed-scale reorderings still have signatures specialized to shapes or
+literal permutations. A result-shape DSL alone is not enough: a generic
+`dsl.prod(source) == dsl.prod(target)` return rule leaves a symbolic mismatch
+gradual and allows the call, while generic permutation validation requires
+inspecting every axis. The current DSL does not permit loops in its function
+body, and allowing unchecked axis tuples would remove existing wrong-order
+rejections. A replacement must constrain *arguments* by symbolic element
+count and permutation validity, not just infer an output shape. Descriptor
+list offsets also need positional association with their block dimensions;
+changing them to unrestricted lists would accept a block-start marker for
+the wrong axis. Preserve the targeted rules until general operations pass
+the same negative fixtures.

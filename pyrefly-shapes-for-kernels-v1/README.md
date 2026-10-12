@@ -11,6 +11,9 @@ The [boundary and corpus guide](BOUNDARY_AND_CORPUS.md) suggests an order for
 reading the examples and records remaining example families. The
 [Gluon/CuTe notes](OTHER_KERNEL_DSLS.md) capture insights from those
 explorations without expanding the v1 implementation to either DSL.
+The [kernel callable boundary sketch](KERNEL_CALLABLE_BOUNDARIES.md) explores
+deriving host signatures from Triton and Pallas kernel signatures and launch
+declarations, with a brief CuTe comparison.
 
 The [Triton library](triton_library/README.md) and
 [Triton examples](triton_examples/README.md) are separate from the
@@ -89,7 +92,7 @@ fixtures keep the upstream algorithm (with documented pointer-local renamings
 where the semantic pointer type changes) and exercise the supported CPU
 interpretation mode.
 
-`ConstExpr[T]` is an `Annotated[T, "triton.constexpr"]` type alias: Pyrefly sees
+`constexpr[T]` is an `Annotated[T, "triton.constexpr"]` type alias: Pyrefly sees
 the underlying `Int[Block]`, while the runtime decorator recognizes either a
 postponed string or an evaluated `Annotated` value and changes annotations to
 `tl.constexpr` for each constexpr parameter. All other runtime annotations are
@@ -175,7 +178,7 @@ the same grid-axis information.
 Triton's direct-launch validator resolves runtime-checkable semantic
 annotations even when they are postponed strings or direct marker imports,
 ignores unannotated parameters, and checks symbolic integers nested inside
-`ConstExpr[...]`.
+`constexpr[...]`.
 `triton_examples/test_semantic_jit.py` exercises these cases in both JIT and
 interpreter modes. This is not a general annotation evaluator: stub-only
 annotations such as the packed pointer marker cannot register this

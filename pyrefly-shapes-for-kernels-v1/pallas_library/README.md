@@ -44,6 +44,10 @@ does **not** statically relate an arbitrary kernel's parameter tuple to its
 input and output Refs. Keep the pattern-specific constructors for that static
 check. Neither path proves index-map arithmetic, complete output coverage, or
 that a kernel respects a given Ref's declared shape internally.
+`BlockSpec` tags describe squeezed host axes and index-map arity rather than
+individual examples; the direct `pallas_call` overloads still enumerate
+parameter/output tuples because the current type system cannot map a
+heterogeneous kernel parameter tuple to a corresponding host argument tuple.
 
 The JAX/Pallas stub overlay models the included v1 examples using shared
 `InRef`, `OutRef`, tile, masked-access, and `BlockSpec` types. The decode
@@ -85,11 +89,14 @@ block extent. Backward attention's padded feature extent is retained through
 both selected input loads and output stores; its optional segment input is
 still a special Ref. Ragged dot's output is a `ValidOutRef` whose visible
 column block and full valid-column bound remain distinct. Selecting its
-rectangle produces a `RectOutputBlock`, whose store accepts either a row-only
-mask or a combined row/column mask. Scalar boundary Refs produce an
-`AxisBound[Rows]` for row-index comparisons. Ragged LHS/RHS selected inputs
-retain dedicated types because the unchanged kernel loads them both masked
-and unmasked in different runtime branches; their unmasked safety requires
+rectangle produces a `TransformedRef` whose row-only store capability is
+declared on the ragged output Ref. A padded attention output has no such
+capability and requires a column-aware mask. The ragged store accepts either
+a row-only mask or a combined row/column mask. Scalar boundary Refs produce an
+`AxisBound[Rows]` for row-index comparisons. Both ragged inputs use
+`BoundedInRef` with different reduction-axis parameters; selected tiles
+require a mask on that axis for partial loads. The unchanged kernel also
+loads them unmasked in a full-block branch, whose safety requires
 branch-sensitive reasoning that the current type system does not provide.
 TPU compiler parameters are modeled for the matmul example; TPU scratch-memory,
 remote-copy, subcore, and prefetch typing is outside this example corpus.

@@ -18,7 +18,7 @@ from shape_extensions import Int, IntVar
 from triton.backends.compiler import GPUTarget
 
 from triton_examples.testing import compile_ttir
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.tlt import OutPointer
 
 MDim = IntVar("MDim")
@@ -74,21 +74,21 @@ def block_scaled_matmul_kernel(
     c_desc: tl.tensor_descriptor[
         [MDim, NDim], [NDim, 1], [RepM * 128, RepN * 128], Literal["write"]
     ],
-    M: ConstExpr[Int[MDim]],
-    N: ConstExpr[Int[NDim]],
-    K: ConstExpr[Int[KDim]],
-    output_type: ConstExpr[Literal[0, 1, 2]],
-    ELEM_PER_BYTE_A: ConstExpr[Int[AElementsPerByte]],
-    ELEM_PER_BYTE_B: ConstExpr[Int[BElementsPerByte]],
-    VEC_SIZE: ConstExpr[Int[VecSize]],
-    BLOCK_M: ConstExpr[Int[RepM * 128]],
-    BLOCK_N: ConstExpr[Int[RepN * 128]],
-    BLOCK_K: ConstExpr[Int[RepK * 4 * VecSize]],
-    rep_m: ConstExpr[Int[RepM]],
-    rep_n: ConstExpr[Int[RepN]],
-    rep_k: ConstExpr[Int[RepK]],
-    NUM_STAGES: ConstExpr[int],
-    disallow_acc_multi_buffer: ConstExpr[bool],
+    M: constexpr[Int[MDim]],
+    N: constexpr[Int[NDim]],
+    K: constexpr[Int[KDim]],
+    output_type: constexpr[Literal[0, 1, 2]],
+    ELEM_PER_BYTE_A: constexpr[Int[AElementsPerByte]],
+    ELEM_PER_BYTE_B: constexpr[Int[BElementsPerByte]],
+    VEC_SIZE: constexpr[Int[VecSize]],
+    BLOCK_M: constexpr[Int[RepM * 128]],
+    BLOCK_N: constexpr[Int[RepN * 128]],
+    BLOCK_K: constexpr[Int[RepK * 4 * VecSize]],
+    rep_m: constexpr[Int[RepM]],
+    rep_n: constexpr[Int[RepN]],
+    rep_k: constexpr[Int[RepK]],
+    NUM_STAGES: constexpr[int],
+    disallow_acc_multi_buffer: constexpr[bool],
 ):
     if output_type == 0:
         output_dtype = tl.float32
@@ -195,10 +195,10 @@ def block_scaled_matmul_kernel_cdna4(
     stride_ask: Int[ASK],
     stride_bsn: Int[BSN],
     stride_bsk: Int[BSK],
-    BLOCK_M: ConstExpr[Int[BM]],
-    BLOCK_N: ConstExpr[Int[BNN]],
-    BLOCK_K: ConstExpr[Int[BKK]],
-    mfma_nonkdim: ConstExpr[Literal[16, 32]],
+    BLOCK_M: constexpr[Int[BM]],
+    BLOCK_N: constexpr[Int[BNN]],
+    BLOCK_K: constexpr[Int[BKK]],
+    mfma_nonkdim: constexpr[Literal[16, 32]],
 ):
     """Kernel for computing the matmul C = A x B.
     A and B inputs are in the microscale fp4 (mxfp4) format.
@@ -577,12 +577,13 @@ class BlockScaledMatmulTest(unittest.TestCase):
 
 if TYPE_CHECKING:
 
-    def check_packed_scale_transform[BR: IntVar, BK: IntVar](
+    def check_packed_scale_transform[BR: IntVar, BK: IntVar, Other: IntVar](
         tile: tl.PackedScaleTile[[BR, BK], [BR // 32, BK], Literal["loaded"]],
         row_groups: Int[BR // 32],
         rows: Int[BR],
         k_groups: int,
-        scales: int,
+        scales: Int[BK // 32],
+        wrong: Int[Other],
     ) -> None:
         reshaped = tile.reshape(row_groups, k_groups, 2, 32, 4, 1)
         assert_type(
@@ -597,6 +598,10 @@ if TYPE_CHECKING:
         )
         reshaped.permute(0, 1, 2, 3, 4, 5)  # pyrefly: ignore[bad-argument-type]
         tile.reshape(rows, scales)  # pyrefly: ignore[no-matching-overload]
+        assert_type(
+            reshaped.permute(0, 3, 1, 4, 2, 5).reshape(rows, wrong),
+            tl.tensor[[BR, Other]],
+        )
 
     def check_packed_address[
         Rows: IntVar,

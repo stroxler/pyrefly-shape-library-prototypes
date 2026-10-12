@@ -79,11 +79,11 @@ def ragged_dot_layout[
 ](
     kernel: Callable[
         [
-            pl.RaggedLhsRef[Rows, Inner],
-            pl.RaggedRhsRef[Inner, ColBlock],
+            pl.BoundedInRef[Rows, Inner, Literal[1]],
+            pl.BoundedInRef[Inner, ColBlock, Literal[0]],
             pl.AxisBoundRef[Rows],
             pl.AxisBoundRef[Rows],
-            pl.ValidOutRef[[Rows, ColBlock], [Rows, Cols]],
+            pl.ValidOutRef[[Rows, ColBlock], [Rows, Cols], Literal[True]],
         ],
         None,
     ],

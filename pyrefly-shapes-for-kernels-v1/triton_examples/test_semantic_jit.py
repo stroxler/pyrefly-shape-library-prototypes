@@ -11,7 +11,7 @@ import torch
 from shape_extensions import Int, IntVar
 
 from triton_library import tlt
-from triton_library.semantic_jit import ConstExpr, _triton_source, semantic_jit
+from triton_library.semantic_jit import _triton_source, constexpr, semantic_jit
 from triton_library.tlt import InPointer as InputPointerAlias
 from triton_library.torch_views import checked_matrix, checked_vector
 
@@ -23,7 +23,7 @@ Block = IntVar("Block")
 def postponed_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     n_elements: Int[Length],
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
 ) -> None:
     pass
 
@@ -32,7 +32,7 @@ def postponed_kernel(
 def partially_annotated_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     unused: int,
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
     extra,
 ) -> None:
     pass
@@ -42,7 +42,7 @@ def partially_annotated_kernel(
 def dependent_constexpr_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     n_elements: Int[Length],
-    BLOCK_SIZE: ConstExpr[Int[Length]],
+    BLOCK_SIZE: constexpr[Int[Length]],
 ) -> None:
     pass
 
@@ -68,6 +68,12 @@ def aliased_pointer_kernel(
 
 class SemanticJitTest(unittest.TestCase):
     """Validate pointer and scalar contracts before compiling or interpreting."""
+
+    def test_typed_constexpr_is_a_triton_constexpr_in_source(self) -> None:
+        source = "def kernel(block: constexpr[Int[Block]]):\n    pass\n"
+        self.assertEqual(
+            _triton_source(source), "def kernel(block: tl.constexpr):\n    pass\n"
+        )
 
     def test_semantic_return_type_is_removed_from_triton_source(self) -> None:
         source = (

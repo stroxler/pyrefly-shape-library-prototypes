@@ -11,7 +11,7 @@ from shape_extensions import Int, IntVar
 from triton_examples.testing import compile_ttir
 from triton_library import host_tensor, tlt
 from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import ConstExpr, semantic_jit
+from triton_library.semantic_jit import constexpr, semantic_jit
 from triton_library.torch_views import as_host_tensor, checked_vector
 
 N = IntVar("N")
@@ -25,7 +25,7 @@ def _dropout(
     output_ptr: tlt.OutPointer[[N], [1]],
     n_elements: Int[N],
     p: float,
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
 ):
     pid = tl.program_id(axis=0)
     block_start = pid * BLOCK_SIZE
@@ -47,7 +47,7 @@ def _seeded_dropout(
     n_elements: Int[N],
     p: float,
     seed: int,
-    BLOCK_SIZE: ConstExpr[Int[Block]],
+    BLOCK_SIZE: constexpr[Int[Block]],
 ):
     # compute memory offsets of elements handled by this instance
     pid = tl.program_id(axis=0)
