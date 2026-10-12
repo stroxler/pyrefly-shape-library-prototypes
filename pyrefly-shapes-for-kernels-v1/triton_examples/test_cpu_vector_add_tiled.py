@@ -31,11 +31,11 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_vector
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import tiled_output
+from typed_triton.torch_views import as_host_tensor, checked_vector
 
 Length = IntVar("Length")
 Block = IntVar("Block")
@@ -43,7 +43,7 @@ Tile = IntVar("Tile")
 Other = IntVar("Other")
 
 
-@semantic_jit
+@typed_triton.jit
 def add_kernel_tiled(
     x_ptr: tlt.InPointer[[Length], [1]],
     y_ptr: tlt.InPointer[[Length], [1]],
@@ -105,7 +105,7 @@ def checked_tiled_add[Size: IntVar](
     return output
 
 
-@semantic_jit
+@typed_triton.jit
 def add_kernel_tiled_wrong_y(
     x_ptr: tlt.InPointer[[Length], [1]],
     y_ptr: tlt.InPointer[[Other], [1]],

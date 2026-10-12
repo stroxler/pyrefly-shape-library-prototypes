@@ -8,11 +8,11 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import row_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_matrix, checked_vector
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import row_output
+from typed_triton.torch_views import as_host_tensor, checked_matrix, checked_vector
 
 Rows = IntVar("Rows")
 Cols = IntVar("Cols")
@@ -20,7 +20,7 @@ Stride = IntVar("Stride")
 Block = IntVar("Block")
 
 
-@semantic_jit
+@typed_triton.jit
 def _layer_norm_fwd_fused(
     X: tlt.InPointer[[Rows, Cols], [Stride, 1]],  # pointer to the input
     Y: tlt.OutPointer[[Rows, Cols], [Stride, 1]],  # pointer to the output
@@ -211,7 +211,10 @@ class LayerNormTest(unittest.TestCase):
 if TYPE_CHECKING:
 
     def row_selection_contract[
-        Rows: IntVar, Cols: IntVar, Stride: IntVar, Tile: IntVar
+        Rows: IntVar,
+        Cols: IntVar,
+        Stride: IntVar,
+        Tile: IntVar,
     ](
         input_ptr: tlt.InPointer[[Rows, Cols], [Stride, 1]],
         output_ptr: tlt.OutPointer[[Rows, Cols], [Stride, 1]],
@@ -230,7 +233,10 @@ if TYPE_CHECKING:
         assert_type(output_row + columns, tl.OutTilePointers[[Cols], [1], [Tile]])
 
     def reject_wrong_row_stride[
-        Rows: IntVar, Cols: IntVar, Stride: IntVar, OtherStride: IntVar
+        Rows: IntVar,
+        Cols: IntVar,
+        Stride: IntVar,
+        OtherStride: IntVar,
     ](
         input_ptr: tlt.InPointer[[Rows, Cols], [Stride, 1]],
         other_stride: Int[OtherStride],

@@ -19,10 +19,11 @@ import triton.language as tl
 from shape_extensions import Int, IntListLiteral, IntVar
 from triton.backends.compiler import GPUTarget
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library.launch_layout import attention_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import checked_attention_input, checked_attention_stats
+from typed_triton import constexpr
+from typed_triton.launch_layout import attention_output
+from typed_triton.torch_views import checked_attention_input, checked_attention_stats
 
 BM = IntVar("BM")
 BN = IntVar("BN")
@@ -39,7 +40,7 @@ HDim = IntVar("HDim")
 NDim = IntVar("NDim")
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_fwd_inner(
     acc: tl.tensor[[BM, D]],
     l_i: tl.tensor[[BM]],
@@ -128,7 +129,7 @@ def _attn_fwd_inner(
     return acc, l_i, m_i
 
 
-@semantic_jit
+@typed_triton.jit
 def _maybe_make_tensor_desc(
     desc_or_ptr: tl.tensor_descriptor[[R, C], [S, 1], [BR, BC], Literal["read_write"]]
     | tl.InOutPointer[[R, C], [S, 1]],
@@ -142,7 +143,7 @@ def _maybe_make_tensor_desc(
         return tl.make_tensor_descriptor(desc_or_ptr, shape, strides, block_shape)
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_fwd(
     sm_scale: float,
     M: tl.OutPointer[[ZDim * HDim, NDim], [NDim, 1]],  #

@@ -10,16 +10,17 @@ from typing import Any, cast
 import torch
 from shape_extensions import Int, IntVar
 
-from triton_library import tlt
-from triton_library.semantic_jit import _triton_source, constexpr, semantic_jit
-from triton_library.tlt import InPointer as InputPointerAlias
-from triton_library.torch_views import checked_matrix, checked_vector
+import typed_triton
+from typed_triton import constexpr, tlt
+from typed_triton.semantic_jit import _triton_source
+from typed_triton.tlt import InPointer as InputPointerAlias
+from typed_triton.torch_views import checked_matrix, checked_vector
 
 Length = IntVar("Length")
 Block = IntVar("Block")
 
 
-@semantic_jit
+@typed_triton.jit
 def postponed_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     n_elements: Int[Length],
@@ -28,7 +29,7 @@ def postponed_kernel(
     pass
 
 
-@semantic_jit
+@typed_triton.jit
 def partially_annotated_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     unused: int,
@@ -38,7 +39,7 @@ def partially_annotated_kernel(
     pass
 
 
-@semantic_jit
+@typed_triton.jit
 def dependent_constexpr_kernel(
     x_ptr: tlt.InPointer[[Length], [1]],
     n_elements: Int[Length],
@@ -47,19 +48,19 @@ def dependent_constexpr_kernel(
     pass
 
 
-@semantic_jit
+@typed_triton.jit
 def output_view_kernel(
     output: tlt.OutPointer[[int, int], [int, int]],
 ) -> None:
     pass
 
 
-@semantic_jit
+@typed_triton.jit
 def output_vector_kernel(output: tlt.OutPointer[[int], [int]]) -> None:
     pass
 
 
-@semantic_jit
+@typed_triton.jit
 def aliased_pointer_kernel(
     x_ptr: InputPointerAlias[[Length], [1]], n_elements: Int[Length]
 ) -> None:

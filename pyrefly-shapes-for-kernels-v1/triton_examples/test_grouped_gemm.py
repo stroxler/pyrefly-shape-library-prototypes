@@ -14,8 +14,9 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library.semantic_jit import constexpr, semantic_jit
+from typed_triton import constexpr
 
 Groups = IntVar("Groups")
 BM = IntVar("BM")
@@ -23,7 +24,7 @@ BN = IntVar("BN")
 BK = IntVar("BK")
 
 
-@semantic_jit
+@typed_triton.jit
 def grouped_matmul_kernel(
     group_a_ptrs: "tl.PointerTable[Groups, Literal['read']]",
     group_b_ptrs: "tl.PointerTable[Groups, Literal['read']]",

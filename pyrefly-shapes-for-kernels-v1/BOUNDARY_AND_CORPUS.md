@@ -53,7 +53,7 @@ The v1 runtime adapter does not aim to hide the grid or specs. It can ask the
 author for those components, check shape/stride relationships against actual
 host arrays, and then present a simpler *typed* host signature. In Triton,
 the interpreter and virtual-target frontend let us exercise a source-stripped
-`@semantic_jit` without a GPU; real device execution remains untested. In
+`@typed_triton.jit` without a GPU; real device execution remains untested. In
 Pallas, annotations can remain in the ordinary Python function and
 `checked_pallas_call` validates launch metadata and concrete host inputs.
 The generic Pallas `binding_layout` handles multiple named input and output

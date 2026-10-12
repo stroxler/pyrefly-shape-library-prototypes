@@ -199,7 +199,7 @@ diagnostic suppressions record limits in the existing tensor operations.
 `test_attention_forward.py` retains the executable bodies of Triton's tutorial
 06 descriptor-based forward kernel and its two JIT helpers. The signature
 annotations use legacy-style global `IntVar`s because Triton's JIT source
-reader does not accept generic `def kernel[T]` syntax; `semantic_jit` removes
+reader does not accept generic `def kernel[T]` syntax; `typed_triton.jit` removes
 the semantic annotations and preserves the bodies. The checked host layout
 accepts contiguous FP16 Q/K/V `[B,H,N,D]`, enforcing their matching axes,
 head-dimension and block restrictions, and grid `(N/block_m, B*H)`.
@@ -352,7 +352,7 @@ module-level `IntVar` dimensions and strides to `int` at the launch site. A
 negative static probe rejected reversed input/output pointers and an
 incorrectly shaped host tensor passed to `as_host_tensor`, but
 **accepted** swapping the two row-stride arguments at the kernel call.
-`@semantic_jit` registers a pre-run check of the evaluated pointer and scalar
+`@typed_triton.jit` registers a pre-run check of the evaluated pointer and scalar
 annotations: actual array dimensions and element strides bind symbolic values,
 and launch scalars must agree with them. The interpreter tests verify that
 swapped strides and a mismatched input width fail before running the kernel.
@@ -401,8 +401,8 @@ helper. This helper retains `@triton.jit`: quoted
 that cannot be subscripted at runtime, while Pyrefly retains the exact tile
 dimensions across the call. The activated matmul branch compiles to TTIR and
 runs under the CPU interpreter; a negative type probe rejects a vector input.
-The top-level kernel still uses `@semantic_jit` for pointer annotations and
-launch checking. The prototype's `semantic_jit` returns a
+The top-level kernel still uses `@typed_triton.jit` for pointer annotations and
+launch checking. The prototype's `typed_triton.jit` returns a
 `SemanticKernel[F]` object whose `__call__` re-infers the callable signature;
 for polymorphic helpers it currently widens the return to
 `tl.tensor[[int, int]]`. Direct `@triton.jit` preserves the helper's generic

@@ -8,9 +8,9 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import tlt
-from triton_library.semantic_jit import constexpr, semantic_jit
+from typed_triton import constexpr, tlt
 
 N = IntVar("N")
 Stride = IntVar("Stride")
@@ -22,7 +22,7 @@ ColumnStride = IntVar("ColumnStride")
 OutputStride = IntVar("OutputStride")
 
 
-@semantic_jit
+@typed_triton.jit
 def copy_strided_kernel(
     input_ptr: tlt.InPointer[[N], [Stride]],
     output_ptr: tlt.OutPointer[[N], [1]],
@@ -36,7 +36,7 @@ def copy_strided_kernel(
     tl.store(output_ptr + offsets, values, mask=mask)
 
 
-@semantic_jit
+@typed_triton.jit
 def copy_strided_matrix_kernel(
     input_ptr: tlt.InPointer[[Rows, Cols], [RowStride, ColumnStride]],
     output_ptr: tlt.OutPointer[[Rows, Cols], [OutputStride, 1]],

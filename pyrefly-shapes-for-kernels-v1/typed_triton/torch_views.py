@@ -9,7 +9,7 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
-from triton_library import host_tensor, tlt
+from typed_triton import host_tensor, tlt
 
 
 def checked_attention_input[Batch: IntVar, Heads: IntVar, Tokens: IntVar, Dim: IntVar](

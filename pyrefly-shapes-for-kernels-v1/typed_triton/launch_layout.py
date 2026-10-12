@@ -10,8 +10,8 @@ from typing import overload
 import torch
 from shape_extensions import Int, IntTuple, IntVar
 
-from triton_library.host_tensor import Tensor
-from triton_library.semantic_jit import SemanticKernel
+from typed_triton.host_tensor import Tensor
+from typed_triton.semantic_jit import SemanticKernel
 
 
 @dataclass(frozen=True)
@@ -190,7 +190,10 @@ class AttentionPreprocessLayout[Shape: IntTuple]:
 
 
 def attention_preprocess_output[
-    Batch: IntVar, Heads: IntVar, Tokens: IntVar, Dim: IntVar
+    Batch: IntVar,
+    Heads: IntVar,
+    Tokens: IntVar,
+    Dim: IntVar,
 ](
     output: torch.Tensor[[Batch, Heads, Tokens, Dim]],
     dout: torch.Tensor[[Batch, Heads, Tokens, Dim]],
@@ -281,7 +284,10 @@ class AttentionBackwardLayout[Shape: IntTuple]:
 
 
 def attention_backward_output[
-    Batch: IntVar, Heads: IntVar, Tokens: IntVar, Dim: IntVar
+    Batch: IntVar,
+    Heads: IntVar,
+    Tokens: IntVar,
+    Dim: IntVar,
 ](
     q: torch.Tensor[[Batch, Heads, Tokens, Dim]],
     k: torch.Tensor[[Batch, Heads, Tokens, Dim]],

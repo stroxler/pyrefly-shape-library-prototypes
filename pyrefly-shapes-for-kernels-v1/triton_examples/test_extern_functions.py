@@ -16,17 +16,17 @@ import triton.language as tl
 from shape_extensions import Int, IntVar
 from triton.language.extra import libdevice
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_vector
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import tiled_output
+from typed_triton.torch_views import as_host_tensor, checked_vector
 
 N = IntVar("N")
 Block = IntVar("Block")
 
 
-@semantic_jit
+@typed_triton.jit
 def asin_kernel(
     x_ptr: tlt.InPointer[[N], [1]],
     y_ptr: tlt.OutPointer[[N], [1]],

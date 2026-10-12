@@ -10,11 +10,11 @@ import triton.language as tl
 from shape_extensions import Int, IntVar
 from triton.runtime import driver
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import GridStrideOutputLayout, grid_stride_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_matrix
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import GridStrideOutputLayout, grid_stride_output
+from typed_triton.torch_views import as_host_tensor, checked_matrix
 
 Rows = IntVar("Rows")
 Cols = IntVar("Cols")
@@ -23,7 +23,7 @@ OutputStride = IntVar("OutputStride")
 Block = IntVar("Block")
 
 
-@semantic_jit
+@typed_triton.jit
 def softmax_kernel(
     output_ptr: tlt.OutPointer[[Rows, Cols], [OutputStride, 1]],
     input_ptr: tlt.InPointer[[Rows, Cols], [InputStride, 1]],

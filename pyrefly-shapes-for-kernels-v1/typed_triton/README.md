@@ -1,12 +1,12 @@
-# Triton library
+# Typed Triton library
 
-`semantic_jit.py` translates static-only semantic annotations into Triton's
+`@typed_triton.jit` translates static-only semantic annotations into Triton's
 runtime signature and source. It strips both parameter and return annotations
 from the source Triton compiles, while retaining compile-time `constexpr`
 markers. Its static `SemanticKernel` adapter keeps the
 decorated function signature for grid-indexed launches; a JIT function is
 still the actual runtime object.
-`constexpr[T]` is a shape-aware alias imported from `semantic_jit`, not a
+`constexpr[T]` is a shape-aware alias imported from `typed_triton`, not a
 monkey-patch of `tl.constexpr`. The adapter presents it to Triton as the
 ordinary `tl.constexpr` annotation. With runtime-checkable pointer annotations,
 including postponed `tlt.InPointer`, `tlt.OutPointer`, and `tlt.InOutPointer`

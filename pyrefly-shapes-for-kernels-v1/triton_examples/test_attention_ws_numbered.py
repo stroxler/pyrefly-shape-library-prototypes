@@ -47,11 +47,11 @@ import triton.language as tl
 from shape_extensions import Int, IntListLiteral, IntVar
 from triton.backends.compiler import GPUTarget
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import tlt
-from triton_library.launch_layout import attention_preprocess_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import (
+from typed_triton import constexpr, tlt
+from typed_triton.launch_layout import attention_preprocess_output
+from typed_triton.torch_views import (
     checked_attention_backward_delta,
     checked_attention_backward_input,
 )
@@ -95,7 +95,7 @@ type _SelectedStatsIn[T: IntVar] = tl.SelectedInPointer[
 ]
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_fwd_inner(
     acc: tl.tensor[[BM, D]],
     l_i: tl.tensor[[BM]],
@@ -186,7 +186,7 @@ def _attn_fwd_inner(
     return acc, l_i, m_i
 
 
-@semantic_jit
+@typed_triton.jit
 def _maybe_make_tensor_desc(
     desc_or_ptr: tl.tensor_descriptor[[R, C], [S, 1], [BR, BC], Literal["read_write"]]
     | tl.InOutPointer[[R, C], [S, 1]],
@@ -200,9 +200,9 @@ def _maybe_make_tensor_desc(
         return tl.make_tensor_descriptor(desc_or_ptr, shape, strides, block_shape)
 
 
-# Keep union annotations free of extra parentheses: semantic_jit erases these spans.
+# Keep union annotations free of extra parentheses: typed_triton.jit erases these spans.
 # fmt: off
-@semantic_jit
+@typed_triton.jit
 def _attn_fwd(
     sm_scale: float,
     M: tl.OutPointer[[ZDim * HDim, NDim], [NDim, 1]],  #
@@ -345,7 +345,7 @@ def _attn_fwd(
     desc_o.store([qo_offset_y, 0], acc.to(dtype))
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_bwd_preprocess(
     O: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],
     DO: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],  #
@@ -371,7 +371,7 @@ def _attn_bwd_preprocess(
     tl.store(Delta + off_hz * N_CTX + off_m, delta)
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_bwd_dkdv(
     dk: tl.tensor[[BN, Dim]],
     dv: tl.tensor[[BN, Dim]],  #
@@ -434,7 +434,7 @@ def _attn_bwd_dkdv(
     return dk, dv
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_bwd_dq(
     dq: tl.tensor[[BM, Dim]],
     q: tl.tensor[[BM, Dim]],
@@ -493,7 +493,7 @@ def _attn_bwd_dq(
     return dq
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_bwd(
     Q: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],
     K: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],

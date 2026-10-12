@@ -14,8 +14,8 @@ from shape_extensions import Int, IntVar
 from triton.runtime.interpreter import InterpretedFunction
 from triton.runtime.jit import JITFunction
 
-from triton_library import tlt
-from triton_library.torch_views import validate_output_nonoverlap
+from typed_triton import tlt
+from typed_triton.torch_views import validate_output_nonoverlap
 
 type constexpr[T] = Annotated[T, "triton.constexpr"]
 

@@ -41,7 +41,7 @@ types. It is not a formal proof that a launch computes every output correctly.
 
 Triton has two complementary paths. Handwritten checked wrappers validate
 host tensors before presenting them as kernel pointer views; for evaluable
-pointer annotations, `semantic_jit` also checks concrete pointer shapes,
+pointer annotations, `typed_triton.jit` also checks concrete pointer shapes,
 strides, and related scalar launch arguments immediately before a direct
 launch. The hook alone does not validate the launch grid, dtype, shared
 device, pointer direction, or all metadata constraints; those belong to

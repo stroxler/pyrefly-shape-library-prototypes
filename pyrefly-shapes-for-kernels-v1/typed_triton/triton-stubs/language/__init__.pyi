@@ -17,12 +17,12 @@ from shape_extensions import (
     broadcast,
 )
 
-from triton_library._shapes import (
+from typed_triton._shapes import (
     insert_extent,
     insert_step,
     scale_steps,
 )
-from triton_library.tlt import InOutPointer, InPointer, OutPointer
+from typed_triton.tlt import InOutPointer, InPointer, OutPointer
 
 from . import extra, math
 

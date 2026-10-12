@@ -17,9 +17,10 @@ import triton.language as tl
 from shape_extensions import Int, IntVar
 from triton.backends.compiler import GPUTarget
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.tlt import OutPointer
+from typed_triton import constexpr
+from typed_triton.tlt import OutPointer
 
 MDim = IntVar("MDim")
 NDim = IntVar("NDim")
@@ -45,7 +46,7 @@ BNN = IntVar("BNN")
 BKK = IntVar("BKK")
 
 
-@semantic_jit
+@typed_triton.jit
 def block_scaled_matmul_kernel(
     a_desc: tl.tensor_descriptor[
         [MDim, KDim // AElementsPerByte],
@@ -154,7 +155,7 @@ def block_scaled_matmul_kernel(
     c_desc.store([offs_am, offs_bn], accumulator.to(output_dtype))
 
 
-@semantic_jit
+@typed_triton.jit
 def block_scaled_matmul_kernel_cdna4(
     a_ptr: tl.PackedPointer[
         [MDim, KDim], [MDim, KDim // 2], [AM, AK], [BM, BKK], Literal["packed_last"]

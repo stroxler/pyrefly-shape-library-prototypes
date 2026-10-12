@@ -23,12 +23,12 @@ import triton.language as tl
 from shape_extensions import Int, IntVar
 from triton.backends.compiler import GPUTarget
 
+import typed_triton
 from triton_examples.test_persistent_matmul import _compute_pid
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_matrix
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import tiled_output
+from typed_triton.torch_views import as_host_tensor, checked_matrix
 
 M = IntVar("M")
 N = IntVar("N")
@@ -46,7 +46,7 @@ Group = IntVar("Group")
 SMs = IntVar("SMs")
 
 
-@semantic_jit
+@typed_triton.jit
 def matmul_kernel(
     a_ptr: tlt.InPointer[[M, K], [AM, AK]],
     b_ptr: tlt.InPointer[[K, N], [BK, BN]],
@@ -110,7 +110,7 @@ def matmul_kernel(
     tl.store(c_ptrs, c, mask=c_mask)
 
 
-@semantic_jit
+@typed_triton.jit
 def matmul_kernel_tma(
     a_desc: tl.tensor_descriptor[[M, K], [K, 1], [BM, BlockK], Literal["read"]],
     b_desc: tl.tensor_descriptor[[N, K], [K, 1], [BlockN, BlockK], Literal["read"]],
@@ -157,7 +157,7 @@ def matmul_kernel_tma(
     c_desc.store([offs_cm, offs_cn], c)
 
 
-@semantic_jit
+@typed_triton.jit
 def matmul_kernel_tma_persistent(
     a_desc: tl.tensor_descriptor[[M, K], [K, 1], [BM, BlockK], Literal["read"]],
     b_desc: tl.tensor_descriptor[[N, K], [K, 1], [BlockN, BlockK], Literal["read"]],
@@ -227,7 +227,7 @@ def matmul_kernel_tma_persistent(
             c_desc.store([offs_am_c, offs_bn_c], accumulator)
 
 
-@semantic_jit
+@typed_triton.jit
 def matmul_kernel_descriptor_persistent(
     a_ptr: tlt.InPointer[[M, K], [K, 1]],
     b_ptr: tlt.InPointer[[N, K], [K, 1]],

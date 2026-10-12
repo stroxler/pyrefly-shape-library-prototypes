@@ -19,11 +19,11 @@ import triton
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import tiled_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import as_host_tensor, checked_matrix
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import tiled_output
+from typed_triton.torch_views import as_host_tensor, checked_matrix
 
 M = IntVar("M")
 N = IntVar("N")
@@ -45,7 +45,7 @@ SM = IntVar("SM")
 SN = IntVar("SN")
 
 
-@semantic_jit
+@typed_triton.jit
 def _stock_triton_kernel(
     a_ptr: tlt.InPointer[[M, K], [AM, AK]],
     b_ptr: tlt.InPointer[[K, N], [BK, BN]],
@@ -93,7 +93,7 @@ def _stock_triton_kernel(
     tl.store(c_ptrs, c, mask=c_mask)
 
 
-@semantic_jit
+@typed_triton.jit
 def _skinny_atomic_kernel(
     a_ptr: tlt.InPointer[[M, K], [AM, AK]],
     b_ptr: tlt.InPointer[[K, N], [BK, BN]],
@@ -154,7 +154,7 @@ def _skinny_atomic_kernel(
         tl.atomic_add(c_ptrs, c, mask=c_mask)
 
 
-@semantic_jit
+@typed_triton.jit
 def _twopass_compute_kernel(
     a_ptr: tlt.InPointer[[M, K], [AM, AK]],
     b_ptr: tlt.InPointer[[K, N], [BK, BN]],
@@ -218,7 +218,7 @@ def _twopass_compute_kernel(
     tl.store(scratch_ptrs, acc, mask=c_mask)
 
 
-@semantic_jit
+@typed_triton.jit
 def _twopass_reduce_kernel(
     scratch_ptr: tlt.InOutPointer[[Split, M, N], [SK, SM, SN]],
     c_ptr: tlt.OutPointer[[M, N], [CM, CN]],

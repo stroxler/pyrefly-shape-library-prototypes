@@ -15,13 +15,13 @@ The [kernel callable boundary sketch](KERNEL_CALLABLE_BOUNDARIES.md) explores
 deriving host signatures from Triton and Pallas kernel signatures and launch
 declarations, with a brief CuTe comparison.
 
-The [Triton library](triton_library/README.md) and
+The [Triton library](typed_triton/README.md) and
 [Triton examples](triton_examples/README.md) are separate from the
 [Pallas library](pallas_library/README.md) and
 [Pallas examples](pallas_examples/README.md). The v1 overlays were derived
 from an earlier exploratory overlay but are independently owned; Gluon has no
 v1 stubs. The
-executable Triton experiments use `@semantic_jit` around kernel entrypoints,
+executable Triton experiments use `@typed_triton.jit` around kernel entrypoints,
 starting with the vector-add body from
 `python/tutorials/01-vector-add.py`. The kernel body is unchanged; the local
 Triton stubs model allocation and mask semantics. Module-level `IntVar` declarations bind
@@ -179,7 +179,7 @@ Triton's direct-launch validator resolves runtime-checkable semantic
 annotations even when they are postponed strings or direct marker imports,
 ignores unannotated parameters, and checks symbolic integers nested inside
 `constexpr[...]`.
-`triton_examples/test_semantic_jit.py` exercises these cases in both JIT and
+`triton_examples/test_typed_triton_jit.py` exercises these cases in both JIT and
 interpreter modes. This is not a general annotation evaluator: stub-only
 annotations such as the packed pointer marker cannot register this
 pointer hook. The checked attention host adapter validates its inputs; direct

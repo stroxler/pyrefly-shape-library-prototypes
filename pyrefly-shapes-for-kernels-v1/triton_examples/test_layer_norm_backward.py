@@ -10,11 +10,11 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import host_tensor, tlt
-from triton_library.launch_layout import row_output, tiled_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import (
+from typed_triton import constexpr, host_tensor, tlt
+from typed_triton.launch_layout import row_output, tiled_output
+from typed_triton.torch_views import (
     as_host_tensor,
     checked_group_locks,
     checked_grouped_scratch,
@@ -31,7 +31,7 @@ BlockM = IntVar("BlockM")
 BlockN = IntVar("BlockN")
 
 
-@semantic_jit
+@typed_triton.jit
 def _layer_norm_bwd_dx_fused(
     DX: tlt.OutPointer[[Rows, Cols], [Stride, 1]],
     DY: tlt.InPointer[[Rows, Cols], [Stride, 1]],
@@ -102,7 +102,7 @@ def _layer_norm_bwd_dx_fused(
     tl.atomic_xchg(lock_ptr, 0)
 
 
-@semantic_jit
+@typed_triton.jit
 def _layer_norm_bwd_dwdb(
     DW: tlt.InPointer[[Groups, Cols], [Cols, 1]],
     DB: tlt.InPointer[[Groups, Cols], [Cols, 1]],

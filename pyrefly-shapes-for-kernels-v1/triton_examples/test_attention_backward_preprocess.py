@@ -38,11 +38,11 @@ import torch
 import triton.language as tl
 from shape_extensions import Int, IntVar
 
+import typed_triton
 from triton_examples.testing import compile_ttir
-from triton_library import tlt
-from triton_library.launch_layout import attention_preprocess_output
-from triton_library.semantic_jit import constexpr, semantic_jit
-from triton_library.torch_views import (
+from typed_triton import constexpr, tlt
+from typed_triton.launch_layout import attention_preprocess_output
+from typed_triton.torch_views import (
     checked_attention_backward_delta,
     checked_attention_backward_input,
 )
@@ -54,7 +54,7 @@ Dim = IntVar("Dim")
 BM = IntVar("BM")
 
 
-@semantic_jit
+@typed_triton.jit
 def _attn_bwd_preprocess(
     O: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],
     DO: tlt.InPointer[[Batch, Heads, Tokens, Dim], [int, int, Dim, 1]],  #
