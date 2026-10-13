@@ -7,6 +7,18 @@ from shape_extensions import IntTuple, IntVar
 
 class InPointer[Target: IntTuple, Strides: IntTuple]:
     @overload
+    def __add__[
+        Rows: IntVar,
+        Cols: IntVar,
+        RS: IntVar,
+        CS: IntVar,
+        BR: IntVar,
+        BC: IntVar,
+    ](
+        self: InPointer[[Rows, Cols], [RS, CS]],
+        address: tl.Offsets[[BR, BC], [RS, CS], Literal["indexed"]],
+    ) -> tl.InTilePointers[[Rows, Cols], [RS, CS], [BR, BC], Literal["indexed"]]: ...
+    @overload
     def __add__[Rows: IntVar, Cols: IntVar, BM: IntVar](
         self: InPointer[[Rows, Cols], [Cols, 1]],
         address: tl.RowAddress[BM, Cols],
@@ -118,13 +130,6 @@ class InPointer[Target: IntTuple, Strides: IntTuple]:
         self: InPointer[[Rows, Cols], [Stride, ColumnStride]],
         offset: tl.AxisOffset[Rows, Stride, Literal[0]],
     ) -> InPointer[[Cols], [ColumnStride]]: ...
-    @overload
-    def __add__[Groups: IntVar, Cols: IntVar, TileRows: IntVar, TileCols: IntVar](
-        self: InPointer[[Groups, Cols], [Cols, 1]],
-        address: tl.Offsets[[TileRows, TileCols], [Cols, 1], Literal["grouped"]],
-    ) -> tl.InTilePointers[
-        [Groups, Cols], [Cols, 1], [TileRows, TileCols], Literal["grouped"]
-    ]: ...
     @overload
     def __add__[
         Rows: IntVar,

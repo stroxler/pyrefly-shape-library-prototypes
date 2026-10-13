@@ -86,23 +86,31 @@ a tuple of element-address contributions, one per axis. For example,
 `[:, None]` gives the row-oriented `Offsets[[B, 1], [1, 0]]`, and multiplying
 by a symbolic stride `S` gives address steps `[S, 0]`. Generic insertion of a
 singleton axis is computed by the `_shapes.pyi` DSL for higher-rank offsets;
-the row and column offset aliases preserve additional address
-overloads for vectors through `AxisOffsets`. Triton is not limited to rank two:
-the generic offset
-type can describe higher ranks, and multiplication scales known-rank step
-tuples elementwise. Scaling rejects a mismatch between `Tile` and `Steps`
-tuple ranks, although a manually annotated offset with mismatched ranks is not
-rejected merely by appearing in a function signature. General
-higher-rank broadcasting of offsets is not modeled. Tensor value arithmetic
-computes rank-generic broadcast shapes. Ordinary composed matrix offsets
-use this generic type with a provenance tag; they do not need separate
-grouped, strided, or column-major address classes. In this environment, the
-shape DSL resolves singleton-axis insertion and elementwise scaling of known-rank
-symbolic step tuples. Scaling uses a generator over the tuple; the symbolic
-multiplier is passed as `Int[Scale]` to retain its relationship to the pointer
-stride. A step tuple of unknown rank remains gradual. Row/column address
-aliases retain index-versus-address roles on `AxisOffsets`; scaled
-offsets use the generic type.
+the row and column offset aliases are just 2D instances of `Offsets`. Triton
+is not limited to rank two: `Offsets` handles known-rank insertion, stride
+scaling, and equal-rank broadcast addition of compatible grids. A scalar
+shift of a broadcasted row or column preserves its singleton axis. The shape
+DSL checks that tile and step tuples have matching ranks when computing their
+steps; annotating mismatched tuples without performing an operation is not
+itself rejected. The sum of two offset grids has an `indexed` origin; final
+pointer addition checks its steps against the allocation strides. This
+removes the need for separate grouped, strided, or column-major offset
+classes. An offset grid of unknown rank remains gradual.
+`WrappedOffsets` and `ClampedOffsets` distinguish modulo from substituting
+zero for an out-of-range value. They share a bound-and-transform
+representation; the types do not prove that a clamped input is nonnegative.
+`BoundedAxisOffsets` retains which singleton axis was inserted after either
+transformation; it is not a third kind of bounds operation. `BoundedAddress`
+retains an address-step tuple of any rank.
+`BoundedAxisAddress` instead has one stride because it describes one varying
+axis before it is combined with another address. Its combination with another
+axis, and subsequent pointer additions, still use rank-two signatures: the
+type checker must compare the bounded dimension and each address step with
+the corresponding allocation axis. A rank-generic result-shape DSL alone
+cannot check those argument-side equalities. The rank-two overloads continue
+to reject mismatched bounds and strides in the matrix-multiplication fixtures.
+These signatures retain one bounded axis; an address with independently
+wrapped and zero-substituted axes needs per-axis transformation metadata.
 Pointer additions still use stride-matching row and column overloads. A
 shape-DSL check in the result type does not reject addition with a different
 symbolic stride, and Pyrefly does not allow DSL calls in parameter annotations

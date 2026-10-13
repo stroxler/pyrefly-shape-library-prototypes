@@ -545,9 +545,7 @@ if TYPE_CHECKING:
         RS: IntVar,
         CS: IntVar,
     ](
-        offsets: tl.AxisOffsets[
-            [Depth, Rows, Cols], [DS, RS, CS], Literal[1], Literal["index"]
-        ],
+        offsets: tl.Offsets[[Depth, Rows, Cols], [DS, RS, CS]],
         row: tl.RowAxisOffsets[Rows],
         scaled_row: tl.RowAddress[Rows, RS],
         step: Int[RS],
@@ -557,7 +555,7 @@ if TYPE_CHECKING:
             tl.Offsets[[Depth, 1, Rows, Cols], [DS, 0, RS, CS]],
         )
         assert_type(row * step, tl.RowAddress[Rows, RS])
-        raw: tl.RowAxisOffsets[Rows] = scaled_row  # pyrefly: ignore[bad-assignment]
+        assert_type(scaled_row, tl.RowAxisOffsets[Rows, RS])
 
     def check_offset_rank_and_scale[BlockK: IntVar, Step: IntVar](
         block: Int[BlockK], step: Int[Step]

@@ -18,6 +18,7 @@ from shape_extensions import (
 )
 
 from typed_triton._shapes import (
+    add_steps,
     insert_extent,
     insert_step,
     scale_steps,
@@ -665,15 +666,66 @@ class Offsets[
     GridAxis: int = Literal[-1],
 ]:
     def to(self, dtype: object) -> Offsets[Tile, Steps, Origin, GridAxis]: ...
+    @overload
     def __add__(self, value: int) -> tensor[Tile]: ...
+    @overload
+    def __add__[Other: IntTuple, OtherSteps: IntTuple](
+        self: Offsets[Tile, Steps, Literal["local"], Literal[-1]],
+        other: Offsets[Other, OtherSteps, Literal["local"], Literal[-1]],
+    ) -> Offsets[
+        broadcast(Tile, Other),
+        add_steps(Tile, Steps, Other, OtherSteps),
+        Literal["indexed"],
+    ]: ...
+    @overload
+    def __add__[Block: IntVar, Stride: IntVar, Dim: IntVar, Cols: IntVar, CS: IntVar](
+        self: RowAddress[Block, Stride],
+        other: BoundedAxisAddress[Dim, [Cols], CS, Literal["wrapped"], Literal[1]],
+    ) -> BoundedAddress[
+        Dim, [Block, Cols], [Stride, CS], Literal["wrapped"], Literal[1]
+    ]: ...
+    @overload
+    def __add__[Block: IntVar, Stride: IntVar, Dim: IntVar, Cols: IntVar, CS: IntVar](
+        self: RowAddress[Block, Stride],
+        other: BoundedAxisAddress[Dim, [Cols], CS, Literal["clamped"], Literal[1]],
+    ) -> BoundedAddress[
+        Dim, [Block, Cols], [Stride, CS], Literal["clamped"], Literal[1]
+    ]: ...
+    @overload
+    def __ge__[Rows: IntVar, Cols: IntVar](
+        self: RowAxisOffsets[Rows], other: ColumnAxisOffsets[Cols]
+    ) -> LogicalMask[[Rows, Cols]]: ...
+    @overload
+    def __ge__[Rows: IntVar, Cols: IntVar](
+        self: ColumnAxisOffsets[Cols], other: RowAxisOffsets[Rows]
+    ) -> LogicalMask[[Rows, Cols]]: ...
+    @overload
     def __lt__[N: IntVar, Block: IntVar](
         self: Offsets[[Block], [1], Origin, GridAxis], bound: Int[N]
     ) -> Mask[[N], [Block], Origin, GridAxis]: ...
+    @overload
+    def __lt__[Dim: IntVar, BR: IntVar](
+        self: RowAxisOffsets[BR, 1], bound: Int[Dim]
+    ) -> Mask[[Dim, 1], [BR, 1]]: ...
+    @overload
+    def __lt__[Dim: IntVar, BC: IntVar](
+        self: ColumnAxisOffsets[BC, 1], bound: Int[Dim]
+    ) -> Mask[[1, Dim], [1, BC]]: ...
+    @overload
+    def __radd__[Block: IntVar, Step: IntVar](
+        self: RowAxisOffsets[Block, Step], start: int
+    ) -> RowAxisOffsets[Block, Step]: ...
+    @overload
+    def __radd__[Block: IntVar, Step: IntVar](
+        self: ColumnAxisOffsets[Block, Step], start: int
+    ) -> ColumnAxisOffsets[Block, Step]: ...
+    @overload
     def __radd__(self, start: int) -> Offsets[Tile, Steps, Literal["shifted"]]: ...
-    def __mod__[N: IntVar](
-        self, bound: Int[N]
-    ) -> BoundedOffsets[N, Tile, Literal["wrapped"]]: ...
+    def __mod__[N: IntVar](self, bound: Int[N]) -> WrappedOffsets[N, Tile]: ...
     def __mul__[Scale: IntVar](
+        self, stride: Int[Scale]
+    ) -> Offsets[Tile, scale_steps(Tile, Steps, Int[Scale]), Origin, GridAxis]: ...
+    def __rmul__[Scale: IntVar](
         self, stride: Int[Scale]
     ) -> Offsets[Tile, scale_steps(Tile, Steps, Int[Scale]), Origin, GridAxis]: ...
     @overload
@@ -713,93 +765,21 @@ class BoundedOffsets[Dim: IntVar, Tile: IntTuple, Transform: str]:
         self, index: tuple[None, slice]
     ) -> BoundedAxisOffsets[Dim, Tile, Transform, Literal[1]]: ...
 
-class AxisOffsets[
-    Tile: IntTuple,
-    Steps: IntTuple,
-    Axis: int,
-    Role: str,
-](Offsets[Tile, Steps]):
-    @overload
-    def __radd__[Block: IntVar, Stride: IntVar](
-        self: RowAxisOffsets[Block, Stride], start: int
-    ) -> RowAxisOffsets[Block, Stride]: ...
-    @overload
-    def __radd__[Block: IntVar, Stride: IntVar](
-        self: ColumnAxisOffsets[Block, Stride], start: int
-    ) -> ColumnAxisOffsets[Block, Stride]: ...
-    @overload
-    def __radd__(self, start: int) -> Offsets[Tile, Steps, Literal["shifted"]]: ...
-    @overload
-    def __ge__[Rows: IntVar, Cols: IntVar](
-        self: RowAxisOffsets[Rows], other: ColumnAxisOffsets[Cols]
-    ) -> LogicalMask[[Rows, Cols]]: ...
-    @overload
-    def __ge__[Rows: IntVar, Cols: IntVar](
-        self: ColumnAxisOffsets[Cols], other: RowAxisOffsets[Rows]
-    ) -> LogicalMask[[Rows, Cols]]: ...
-    @overload
-    def __lt__[Dim: IntVar, BR: IntVar](
-        self: RowAxisOffsets[BR, 1], bound: Int[Dim]
-    ) -> Mask[[Dim, 1], [BR, 1]]: ...
-    @overload
-    def __lt__[Dim: IntVar, BC: IntVar](
-        self: ColumnAxisOffsets[BC, 1], bound: Int[Dim]
-    ) -> Mask[[1, Dim], [1, BC]]: ...
-    @overload
-    def __mul__[Block: IntVar, Step: IntVar](
-        self: RowAxisOffsets[Block, 1], stride: Int[Step]
-    ) -> RowAddress[Block, Step]: ...
-    @overload
-    def __mul__[Block: IntVar, Step: IntVar](
-        self: ColumnAxisOffsets[Block, 1], stride: Int[Step]
-    ) -> ColumnAddress[Block, Step]: ...
-    @overload
-    def __rmul__[Block: IntVar, Step: IntVar](
-        self: RowAxisOffsets[Block, 1], stride: Int[Step]
-    ) -> RowAddress[Block, Step]: ...
-    @overload
-    def __rmul__[Block: IntVar, Step: IntVar](
-        self: ColumnAxisOffsets[Block, 1], stride: Int[Step]
-    ) -> ColumnAddress[Block, Step]: ...
-    @overload
-    def __add__[Rows: IntVar, Cols: IntVar, Stride: IntVar](
-        self: RowAxisOffsets[Rows], other: ColumnAddress[Cols, Stride]
-    ) -> Offsets[[Rows, Cols], [1, Stride], Literal["column_major"]]: ...
-    @overload
-    def __add__[Block: IntVar, Stride: IntVar, Cols: IntVar, CS: IntVar](
-        self: RowAddress[Block, Stride], other: ColumnAddress[Cols, CS]
-    ) -> Offsets[[Block, Cols], [Stride, CS], Literal["indexed"]]: ...
-    @overload
-    def __add__[Block: IntVar, Stride: IntVar, Cols: IntVar](
-        self: RowAddress[Block, Stride], other: ColumnAxisOffsets[Cols]
-    ) -> Offsets[[Block, Cols], [Stride, 1], Literal["grouped"]]: ...
-    @overload
-    def __add__[Block: IntVar, Stride: IntVar, Dim: IntVar, Cols: IntVar, CS: IntVar](
-        self: RowAddress[Block, Stride],
-        other: BoundedAxisAddress[Dim, [Cols], CS, Literal["wrapped"], Literal[1]],
-    ) -> BoundedAddress[
-        Dim, [Block, Cols], [Stride, CS], Literal["wrapped"], Literal[1]
-    ]: ...
-    @overload
-    def __add__[Block: IntVar, Stride: IntVar, Dim: IntVar, Cols: IntVar, CS: IntVar](
-        self: RowAddress[Block, Stride],
-        other: BoundedAxisAddress[Dim, [Cols], CS, Literal["clamped"], Literal[1]],
-    ) -> BoundedAddress[
-        Dim, [Block, Cols], [Stride, CS], Literal["clamped"], Literal[1]
-    ]: ...
+type WrappedOffsets[Dim: IntVar, Tile: IntTuple] = BoundedOffsets[
+    Dim, Tile, Literal["wrapped"]
+]
+type ClampedOffsets[Dim: IntVar, Tile: IntTuple] = BoundedOffsets[
+    Dim, Tile, Literal["clamped"]
+]
 
-type RowAxisOffsets[Block: IntVar, Stride: IntVar = 1] = AxisOffsets[
-    [Block, 1], [Stride, 0], Literal[0], Literal["index"]
+type RowAxisOffsets[Block: IntVar, Stride: IntVar = 1] = Offsets[
+    [Block, 1], [Stride, 0]
 ]
-type ColumnAxisOffsets[Block: IntVar, Stride: IntVar = 1] = AxisOffsets[
-    [1, Block], [0, Stride], Literal[1], Literal["index"]
+type ColumnAxisOffsets[Block: IntVar, Stride: IntVar = 1] = Offsets[
+    [1, Block], [0, Stride]
 ]
-type RowAddress[Block: IntVar, Stride: IntVar] = AxisOffsets[
-    [Block, 1], [Stride, 0], Literal[0], Literal["address"]
-]
-type ColumnAddress[Block: IntVar, Stride: IntVar] = AxisOffsets[
-    [1, Block], [0, Stride], Literal[1], Literal["address"]
-]
+type RowAddress[Block: IntVar, Stride: IntVar] = Offsets[[Block, 1], [Stride, 0]]
+type ColumnAddress[Block: IntVar, Stride: IntVar] = Offsets[[1, Block], [0, Stride]]
 
 # Wrapping and clamping are distinct bounds operations on the same axis view.
 class BoundedAxisOffsets[Dim: IntVar, Tile: IntTuple, Transform: str, Axis: int]:
@@ -1321,13 +1301,13 @@ def where[Target: IntTuple, Tile: IntTuple, Origin: str](
 @overload
 def where[Dim: IntVar, Tile: IntTuple](
     condition: Mask[[Dim], Tile], x: Offsets[Tile, [1]], y: Literal[0]
-) -> BoundedOffsets[Dim, Tile, Literal["clamped"]]: ...
+) -> ClampedOffsets[Dim, Tile]: ...
 @overload
 def where[Dim: IntVar, Tile: IntTuple, Stride: IntVar, Origin: str, GridAxis: int](
     condition: Mask[[Dim], Tile, Origin, GridAxis],
     x: Offsets[Tile, [Stride], Origin, GridAxis],
     y: Literal[0],
-) -> BoundedOffsets[Dim, Tile, Literal["clamped"]]: ...
+) -> ClampedOffsets[Dim, Tile]: ...
 @overload
 def where[Tile: IntTuple](
     condition: LogicalMask[Tile], x: float, y: float
@@ -1472,12 +1452,19 @@ def load[Cols: IntVar, BN: IntVar](
     mask: Mask[[1, Cols], [1, BN]],
 ) -> tensor[[1, BN]]: ...
 @overload
-def load[Groups: IntVar, Cols: IntVar, BM: IntVar, BN: IntVar](
-    ptrs: InTilePointers[[Groups, Cols], [Cols, 1], [BM, BN], Literal["grouped"]],
-    mask: Mask[[Groups, Cols], [BM, BN]],
+def load[
+    Rows: IntVar,
+    Cols: IntVar,
+    RS: IntVar,
+    CS: IntVar,
+    BR: IntVar,
+    BC: IntVar,
+](
+    ptrs: InTilePointers[[Rows, Cols], [RS, CS], [BR, BC], Literal["indexed"]],
+    mask: Mask[[Rows, Cols], [BR, BC]],
     *,
     other: float,
-) -> tensor[[BM, BN]]: ...
+) -> tensor[[BR, BC]]: ...
 @overload
 def load[
     Target: IntTuple,

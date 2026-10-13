@@ -327,6 +327,76 @@ class GroupedMatmulTest(unittest.TestCase):
 
 if TYPE_CHECKING:
 
+    def check_distinct_bound_transformations[Dim: IntVar, Block: IntVar](
+        offsets: tl.Offsets[[Block], [1]], bound: Int[Dim]
+    ) -> None:
+        assert_type(offsets % bound, tl.WrappedOffsets[Dim, [Block]])
+        mask = offsets < bound
+        assert_type(tl.where(mask, offsets, 0), tl.ClampedOffsets[Dim, [Block]])
+        wrapped: tl.WrappedOffsets[Dim, [Block]] = tl.where(mask, offsets, 0)  # pyrefly: ignore[bad-assignment]
+
+    def check_indexed_input_mask[
+        Rows: IntVar,
+        Cols: IntVar,
+        BR: IntVar,
+        BC: IntVar,
+        RS: IntVar,
+        CS: IntVar,
+        Other: IntVar,
+    ](
+        ptr: tlt.InPointer[[Rows, Cols], [RS, CS]],
+        offsets: tl.Offsets[[BR, BC], [RS, CS], Literal["indexed"]],
+        wrong_steps: tl.Offsets[[BR, BC], [RS, Other], Literal["indexed"]],
+        row_steps: tl.Offsets[[BR, 1], [RS, 0]],
+        wrong_col_steps: tl.Offsets[[1, BC], [0, Other]],
+        mask: tl.Mask[[Rows, Cols], [BR, BC]],
+        wrong_mask: tl.Mask[[Other, Cols], [BR, BC]],
+    ) -> None:
+        pointers = ptr + offsets
+        assert_type(
+            pointers,
+            tl.InTilePointers[[Rows, Cols], [RS, CS], [BR, BC], Literal["indexed"]],
+        )
+        assert_type(tl.load(pointers, mask=mask, other=0.0), tl.tensor[[BR, BC]])
+        ptr + wrong_steps  # pyrefly: ignore[unsupported-operation]
+        ptr + (row_steps + wrong_col_steps)  # pyrefly: ignore[unsupported-operation]
+        tl.load(pointers, mask=wrong_mask, other=0.0)  # pyrefly: ignore[no-matching-overload]
+
+    def check_axis_address_scaling[Block: IntVar, Step: IntVar](
+        rows: tl.RowAxisOffsets[Block],
+        grid: tl.Offsets[[1, Block, 1], [0, 1, 0]],
+        stride: Int[Step],
+    ) -> None:
+        assert_type(5 + rows, tl.RowAxisOffsets[Block])
+        assert_type(
+            5 + grid,
+            tl.Offsets[[1, Block, 1], [0, 1, 0], Literal["shifted"]],
+        )
+        assert_type(rows * stride, tl.RowAddress[Block, Step])
+        assert_type(stride * rows, tl.RowAddress[Block, Step])
+        assert_type(
+            grid * stride,
+            tl.Offsets[[1, Block, 1], [0, Step, 0]],
+        )
+        assert_type(
+            stride * grid,
+            tl.Offsets[[1, Block, 1], [0, Step, 0]],
+        )
+
+    def check_rank_three_offset_broadcast[
+        Rows: IntVar,
+        Cols: IntVar,
+        RS: IntVar,
+        CS: IntVar,
+    ](
+        rows: tl.Offsets[[Rows, 1, 1], [RS, 0, 0]],
+        cols: tl.Offsets[[1, 1, Cols], [0, 0, CS]],
+    ) -> None:
+        assert_type(
+            rows + cols,
+            tl.Offsets[[Rows, 1, Cols], [RS, 0, CS], Literal["indexed"]],
+        )
+
     def check_tensor_broadcast[Batch: IntVar, Rows: IntVar, Cols: IntVar](
         volume: tl.tensor[[Batch, Rows, Cols]],
         row: tl.tensor[[Rows, 1]],

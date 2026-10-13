@@ -410,15 +410,15 @@ if TYPE_CHECKING:
         BN: IntVar,
     ](
         scratch: tlt.InPointer[[Groups, Cols], [Cols, 1]],
-        offsets: tl.Offsets[[BM, BN], [Cols, 1], Literal["grouped"]],
-        wrong_offsets: tl.Offsets[[BM, BN], [Other, 1], Literal["grouped"]],
+        offsets: tl.Offsets[[BM, BN], [Cols, 1], Literal["indexed"]],
+        wrong_offsets: tl.Offsets[[BM, BN], [Other, 1], Literal["indexed"]],
         mask: tl.Mask[[Groups, Cols], [BM, BN]],
         wrong: tl.Mask[[Groups, Other], [BM, BN]],
     ) -> None:
         ptrs = scratch + offsets
         assert_type(
             ptrs,
-            tl.InTilePointers[[Groups, Cols], [Cols, 1], [BM, BN], Literal["grouped"]],
+            tl.InTilePointers[[Groups, Cols], [Cols, 1], [BM, BN], Literal["indexed"]],
         )
         assert_type(tl.load(ptrs, mask=mask, other=0.0), tl.tensor[[BM, BN]])
         scratch + wrong_offsets  # pyrefly: ignore[unsupported-operation]
