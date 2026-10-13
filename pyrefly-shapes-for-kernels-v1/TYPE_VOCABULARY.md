@@ -100,6 +100,15 @@ one through three and reject an incorrect step. If the rank of `Steps` itself
 is unknown, this evaluator cannot retain a deferred elementwise mapping and
 the result becomes gradual; that larger case is not needed for these kernels.
 
+Bounds comparisons use zero steps to identify axes with no index displacement
+(including singleton broadcast axes), and a
+single unit step to identify the logical index axis. The shape DSL produces a
+target-bound tuple of any known rank; concrete non-unit steps, absent index
+axes, and multiple index axes fail. Mask conjunction broadcasts target and tile
+tuples independently. A symbolic step or an unknown tuple rank is not proof
+of a unit-step logical axis, so these cases remain gradual rather than
+establishing a precise bound.
+
 Mask-axis insertion remains rank-specific: a generic `insert_extent` return
 does not currently preserve the existing wrong-grid mask rejections at
 `tl.load`. Those negative checks must stay in place before generalizing

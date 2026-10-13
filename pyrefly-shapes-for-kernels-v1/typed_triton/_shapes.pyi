@@ -17,6 +17,22 @@ def insert_step(tile: IntTuple, steps: IntTuple, axis: int) -> IntTuple:
     return dsl.concat(steps[:axis], dsl.concat(dsl.IntTuple((0,)), steps[axis:]))
 
 @type_shape_dsl_function
+def bounds_target(tile: IntTuple, steps: IntTuple, bound: Int) -> IntTuple:
+    if len(tile) != len(steps):
+        return dsl.Invalid("offset extents and steps must have equal rank")
+    # Only one unit-step logical axis establishes an allocation bound.
+    if any(step != 0 and step != 1 for step in steps):
+        return dsl.Invalid("expected unit-step logical indices")
+    if not any(step == 1 for step in steps):
+        return dsl.Invalid("expected one varying index axis")
+    if any(
+        steps[i] == 1 and any(steps[j] == 1 for j in range(i + 1, len(steps)))
+        for i in range(len(steps))
+    ):
+        return dsl.Invalid("expected one varying index axis")
+    return dsl.IntTuple((bound if step == 1 else 1 for step in steps))
+
+@type_shape_dsl_function
 def scale_steps(tile: IntTuple, steps: IntTuple, scale: Int) -> IntTuple:
     if len(tile) != len(steps):
         return dsl.Invalid("offset extents and address steps must have equal rank")

@@ -19,6 +19,7 @@ from shape_extensions import (
 
 from typed_triton._shapes import (
     add_steps,
+    bounds_target,
     insert_extent,
     insert_step,
     scale_steps,
@@ -691,26 +692,13 @@ class Offsets[
     ) -> BoundedAddress[
         Dim, [Block, Cols], [Stride, CS], Literal["clamped"], Literal[1]
     ]: ...
-    @overload
-    def __ge__[Rows: IntVar, Cols: IntVar](
-        self: RowAxisOffsets[Rows], other: ColumnAxisOffsets[Cols]
-    ) -> LogicalMask[[Rows, Cols]]: ...
-    @overload
-    def __ge__[Rows: IntVar, Cols: IntVar](
-        self: ColumnAxisOffsets[Cols], other: RowAxisOffsets[Rows]
-    ) -> LogicalMask[[Rows, Cols]]: ...
-    @overload
-    def __lt__[N: IntVar, Block: IntVar](
-        self: Offsets[[Block], [1], Origin, GridAxis], bound: Int[N]
-    ) -> Mask[[N], [Block], Origin, GridAxis]: ...
-    @overload
-    def __lt__[Dim: IntVar, BR: IntVar](
-        self: RowAxisOffsets[BR, 1], bound: Int[Dim]
-    ) -> Mask[[Dim, 1], [BR, 1]]: ...
-    @overload
-    def __lt__[Dim: IntVar, BC: IntVar](
-        self: ColumnAxisOffsets[BC, 1], bound: Int[Dim]
-    ) -> Mask[[1, Dim], [1, BC]]: ...
+    def __ge__[Other: IntTuple, OtherSteps: IntTuple](
+        self: Offsets[Tile, Steps, Literal["local"], Literal[-1]],
+        other: Offsets[Other, OtherSteps, Literal["local"], Literal[-1]],
+    ) -> LogicalMask[broadcast(Tile, Other)]: ...
+    def __lt__[N: IntVar](
+        self, bound: Int[N]
+    ) -> Mask[bounds_target(Tile, Steps, Int[N]), Tile, Origin, GridAxis]: ...
     @overload
     def __radd__[Block: IntVar, Step: IntVar](
         self: RowAxisOffsets[Block, Step], start: int
@@ -867,10 +855,10 @@ class Mask[
     def __getitem__[Rows: IntVar, BR: IntVar](
         self: Mask[[Rows], [BR]], index: tuple[slice, None]
     ) -> Mask[[Rows, 1], [BR, 1]]: ...
-    def __and__[Rows: IntVar, Cols: IntVar, BR: IntVar, BC: IntVar](
-        self: Mask[[Rows, 1], [BR, 1]],
-        other: Mask[[1, Cols], [1, BC]],
-    ) -> Mask[[Rows, Cols], [BR, BC]]: ...
+    def __and__[OtherTarget: IntTuple, OtherTile: IntTuple](
+        self: Mask[Target, Tile, Literal["local"], Literal[-1]],
+        other: Mask[OtherTarget, OtherTile, Literal["local"], Literal[-1]],
+    ) -> Mask[broadcast(Target, OtherTarget), broadcast(Tile, OtherTile)]: ...
 
 class InScalarPointer[Target: IntTuple]: ...
 class OutScalarPointer[Target: IntTuple]: ...

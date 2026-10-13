@@ -327,6 +327,52 @@ class GroupedMatmulTest(unittest.TestCase):
 
 if TYPE_CHECKING:
 
+    def check_rank_three_axis_masks[Block: IntVar, Dim: IntVar](
+        block: Int[Block], bound: Int[Dim]
+    ) -> None:
+        offsets = tl.arange(0, block)
+        first = offsets[:, None][:, None]
+        middle = offsets[:, None][None, :]
+        last = offsets[None, :][None, :]
+        assert_type(first, tl.Offsets[[Block, 1, 1], [1, 0, 0]])
+        assert_type(middle, tl.Offsets[[1, Block, 1], [0, 1, 0]])
+        assert_type(last, tl.Offsets[[1, 1, Block], [0, 0, 1]])
+        assert_type(first < bound, tl.Mask[[Dim, 1, 1], [Block, 1, 1]])
+        assert_type(middle < bound, tl.Mask[[1, Dim, 1], [1, Block, 1]])
+        assert_type(last < bound, tl.Mask[[1, 1, Dim], [1, 1, Block]])
+        assert_type(
+            offsets[:, None][:, None][:, None] < bound,
+            tl.Mask[[Dim, 1, 1, 1], [Block, 1, 1, 1]],
+        )
+        assert_type(
+            (first < bound) & (middle < bound) & (last < bound),
+            tl.Mask[[Dim, Dim, Dim], [Block, Block, Block]],
+        )
+        assert_type(first >= last, tl.LogicalMask[[Block, 1, Block]])
+        wrong_axis: tl.Mask[[Dim, 1, 1], [1, Block, 1]] = (
+            middle < bound  # pyrefly: ignore[bad-assignment]
+        )
+        scaled: tl.Offsets[[Block, 1, 1], [2, 0, 0]] = cast(Any, None)
+        scaled < bound  # pyrefly: ignore[unsupported-operation]
+        mixed: tl.Offsets[[Block, 1, Block], [1, 0, 1]] = cast(Any, None)
+        mixed < bound  # pyrefly: ignore[unsupported-operation]
+        stationary: tl.Offsets[[1, 1, 1], [0, 0, 0]] = cast(Any, None)
+        stationary < bound  # pyrefly: ignore[unsupported-operation]
+        incompatible: tl.Offsets[[4, 1, 1], [1, 0, 0]] = cast(Any, None)
+        fixed: tl.Offsets[[2, 1, 1], [1, 0, 0]] = cast(Any, None)
+        incompatible >= fixed  # pyrefly: ignore[unsupported-operation]
+        incompatible_mask: tl.Mask[[4, 1, 1], [4, 1, 1]] = cast(Any, None)
+        fixed_mask: tl.Mask[[2, 1, 1], [2, 1, 1]] = cast(Any, None)
+        incompatible_mask & fixed_mask  # pyrefly: ignore[unsupported-operation]
+
+    def check_symbolic_address_is_not_proven_index[
+        Block: IntVar,
+        Dim: IntVar,
+        Step: IntVar,
+    ](address: tl.Offsets[[Block, 1, 1], [Step, 0, 0]], bound: Int[Dim]) -> None:
+        mask = address < bound
+        assert_type(mask, tl.Mask[[Dim, 1, 1], [Block, 1, 1]])  # pyrefly: ignore[assert-type]
+
     def check_distinct_bound_transformations[Dim: IntVar, Block: IntVar](
         offsets: tl.Offsets[[Block], [1]], bound: Int[Dim]
     ) -> None:

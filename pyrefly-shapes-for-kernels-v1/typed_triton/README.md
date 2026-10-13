@@ -63,7 +63,12 @@ allocation length, tile width, offset-origin category, and known launch grid
 axis. `Mask[Target, Tile, Origin, GridAxis]` also represents two-dimensional
 bounds. A row mask uses `[Rows, 1]` and `[TileRows, 1]`; a column mask uses
 `[1, Cols]` and `[1, TileCols]`. Combining them with `&` produces the full
-`Mask[[Rows, Cols], [TileRows, TileCols]]`. Rank-two load/store overloads
+`Mask[[Rows, Cols], [TileRows, TileCols]]`. Comparison with a bound derives
+the masked axis from the unit-step axis of `Offsets[Tile, Steps]`; inserted
+zero steps mark the other axes. The same rule accepts a single varying axis
+at any known rank and rejects non-unit, absent, or multiple index steps.
+Mask conjunction and logical comparison of offset grids broadcast at any
+rank. Rank-two load/store overloads
 require the corresponding allocation bounds and tile widths; overloads for
 partial-axis loads accept only the correct row or column orientation. This
 checks dimensional compatibility, not that the mask predicate guards the
