@@ -2,8 +2,8 @@
 
 One native Pyrefly signature can serve three purposes: static checking, runtime
 validation, and generation of **jointly shaped** test inputs. Native shape
-annotations can also protect a Python constructor or a Pydantic JSON boundary. The first example
-is a NumPy weighted mean: `samples` has shape `[Samples, Features]`, `weights`
+annotations can also protect a Python constructor or a Pydantic JSON boundary.
+The first example is a NumPy weighted mean: `samples` has shape `[Samples, Features]`, `weights`
 has shape `[Samples]`, and the result has shape `[Features]`. The signature is
 the only place those relationships are specified.
 
@@ -16,7 +16,7 @@ uv venv --python 3.12
 uv pip install -e '.[test]'
 .venv/bin/python -m pytest -q
 .venv/bin/pyrefly check --preset default --python-interpreter-path .venv/bin/python \
-    examples/weighted_mean.py examples/static_smoke.py
+    runtime_shapes examples/{weighted_mean,dsl_flatten,pydantic_dataset,static_smoke,api}.py
 ```
 
 - **pytest first:** `example_kwargs(weighted_mean, sizes={"Samples": 12,
@@ -33,7 +33,8 @@ uv pip install -e '.[test]'
   one named variadic pack per array, fixed NumPy dtypes, and arithmetic over
   bound dimensions. It doesn't infer values by solving equations backwards.
 
-See [the signature](examples/weighted_mean.py) and [the two tests](examples/test_weighted_mean.py).
+See [the signature](examples/weighted_mean.py) and [the pytest and Hypothesis examples](examples/test_weighted_mean.py).
+For findings and next steps, see [the report](REPORT.md).
 Shape validity and numerical validity are separate: a correctly shaped weight
 vector can still sum to zero. Defaults generate small arrays; use explicit
 sizes or element strategies to cover domain-specific cases. Generators supply
@@ -53,10 +54,11 @@ class WeightedDataset[Samples: IntVar, Features: IntVar](ShapeModel):
 sample count, reporting a mismatch on `weights`. Pyrefly sees the same fields:
 for `WeightedDataset[4, 3]`, `summarize()` returns `[3]`. Unlike a separate
 numpydantic shape declaration, there's no extra shape spelling for Pydantic.
-This uses standard Pydantic v2 validators, not a global plugin. JSON output is
-supported, but this adapter does not generate JSON Schema/OpenAPI or preserve
-trailing axes lost when an empty array is serialized to `[]`. It checks at
-model validation, not on subsequent mutation.
+This uses standard Pydantic v2 hooks, not a global plugin. The [FastAPI demo](examples/api.py)
+uses the same class for JSON requests and the [endpoint test](examples/test_api.py)
+uses it to generate example inputs. OpenAPI shows that the fields are arrays;
+it does not express their shared extents. JSON list encoding can lose trailing
+axes after a zero-length axis. Models check at validation, not on mutation.
 
 For a [PyTorch module](tests/test_torch_module.py), put `@check_init` on the
 constructor and `@check_method` on `forward`. `Int[In]` and `Int[Out]` bind

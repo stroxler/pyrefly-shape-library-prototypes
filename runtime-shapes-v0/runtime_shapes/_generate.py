@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ._contract import Bindings, ContractError, Pack, _extent, read_contract
+from ._instances import field_specs
 
 if TYPE_CHECKING:
     from hypothesis.strategies import SearchStrategy
@@ -18,14 +19,22 @@ _FALLBACK_DTYPE = np.dtype(np.float64)
 
 
 def _inputs(fn, sizes):
-    contract = read_contract(fn)
-    if not contract.arguments:
+    if isinstance(fn, type):
+        inputs = field_specs(fn)
+        signature = None
+    else:
+        contract = read_contract(fn)
+        inputs, signature = contract.arguments, contract.signature
+    if not inputs:
         raise ContractError("no shaped inputs to generate")
     names = {}
-    for name, spec in contract.arguments.items():
+    for name, spec in inputs.items():
         if spec.target is not np.ndarray:
             raise ContractError(f"{name}: generation supports NumPy arrays only")
-        if contract.signature.parameters[name].kind == Parameter.POSITIONAL_ONLY:
+        if (
+            signature is not None
+            and signature.parameters[name].kind == Parameter.POSITIONAL_ONLY
+        ):
             raise ContractError(
                 f"{name}: cannot generate a positional-only argument as a keyword"
             )
@@ -44,7 +53,7 @@ def _inputs(fn, sizes):
             raise ContractError(f"{name} requires {kind}")
         for extent in value if isinstance(value, tuple) else (value,):
             _extent(extent)
-    return contract.arguments, names, fixed
+    return inputs, names, fixed
 
 
 def example_kwargs(
@@ -53,7 +62,7 @@ def example_kwargs(
     sizes: Mapping[str, int | tuple[int, ...]] | None = None,
     seed: int = 0,
 ) -> dict[str, np.ndarray]:
-    """Make one reproducible pytest example. Only shaped arguments are generated."""
+    """Make reproducible NumPy inputs for a function or annotated model class."""
     inputs, names, bindings = _inputs(fn, sizes)
     rng = np.random.default_rng(seed)
 

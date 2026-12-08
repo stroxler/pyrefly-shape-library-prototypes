@@ -13,6 +13,8 @@ hypothesis = ["hypothesis[numpy]>=6"]
 pydantic = ["pydantic>=2,<3"]
 test = [
     "pydantic>=2,<3",
+    "fastapi>=0.115",
+    "httpx>=0.27",
     "hypothesis[numpy]>=6",
     "pytest>=8",
     "ruff>=0.11",
