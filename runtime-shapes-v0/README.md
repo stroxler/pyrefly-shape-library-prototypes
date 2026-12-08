@@ -1,7 +1,8 @@
 # Runtime shapes, v0
 
 One native Pyrefly signature can serve three purposes: static checking, runtime
-validation, and generation of **jointly shaped** test inputs. The first example
+validation, and generation of **jointly shaped** test inputs. Native shape
+annotations can also protect a Python constructor or a Pydantic JSON boundary. The first example
 is a NumPy weighted mean: `samples` has shape `[Samples, Features]`, `weights`
 has shape `[Samples]`, and the result has shape `[Features]`. The signature is
 the only place those relationships are specified.
@@ -37,6 +38,33 @@ Shape validity and numerical validity are separate: a correctly shaped weight
 vector can still sum to zero. Defaults generate small arrays; use explicit
 sizes or element strategies to cover domain-specific cases. Generators supply
 only shaped keyword arguments, not other arguments or expected outputs.
+
+## Pydantic and classes
+
+The [Pydantic example](examples/pydantic_dataset.py) declares each field once:
+
+```python
+class WeightedDataset[Samples: IntVar, Features: IntVar](ShapeModel):
+    samples: np.ndarray[[Samples, Features], np.dtype[np.float64]]
+    weights: np.ndarray[[Samples], np.dtype[np.float64]]
+```
+
+`model_validate_json()` converts lists to NumPy arrays and validates the shared
+sample count, reporting a mismatch on `weights`. Pyrefly sees the same fields:
+for `WeightedDataset[4, 3]`, `summarize()` returns `[3]`. Unlike a separate
+numpydantic shape declaration, there's no extra shape spelling for Pydantic.
+This uses standard Pydantic v2 validators, not a global plugin. JSON output is
+supported, but this adapter does not generate JSON Schema/OpenAPI or preserve
+trailing axes lost when an empty array is serialized to `[]`. It checks at
+model validation, not on subsequent mutation.
+
+For a [PyTorch module](tests/test_torch_module.py), put `@check_init` on the
+constructor and `@check_method` on `forward`. `Int[In]` and `Int[Out]` bind
+per-instance widths; `Batch` is fresh on every call. The tags are ordinary
+Python metadata, not tensors, parameters, or buffers. For a
+[dataclass](tests/test_instances.py), call `bind_shape_fields(self)` from
+`__post_init__` instead. A class using tags needs space for a private instance
+attribute; a slots-only dataclass is not supported by default.
 
 ## Running the DSL
 

@@ -6,7 +6,8 @@ import ast
 import builtins
 import inspect
 import operator
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import wraps
 from types import ModuleType
@@ -21,6 +22,10 @@ class ContractError(TypeError):
 
 class ShapeError(ValueError):
     """An argument or return value violates a shape contract."""
+
+    def __init__(self, message: str, *, field: str | None = None):
+        super().__init__(message)
+        self.field = field
 
 
 Bindings = dict[str, int | tuple[int, ...]]
@@ -74,16 +79,24 @@ def _evaluate(expr: Expression, bindings: Bindings):
 
 
 @dataclass(frozen=True)
-class Array:
+class ValueSpec:
+    target: type
     axes: tuple[Axis, ...] | Expression
-    dtype: np.dtype | None
+    dtype: np.dtype | None = None
 
     def capture(self, value: object, bindings: Bindings) -> tuple[int, ...]:
-        if not isinstance(value, np.ndarray):
-            raise ShapeError(f"expected numpy.ndarray, got {type(value).__name__}")
-        if self.dtype is not None and self.dtype != value.dtype:
-            raise ShapeError(f"expected dtype {self.dtype}, got {value.dtype}")
-        shape = value.shape
+        if self.target is int:
+            shape = (_extent(value),)
+        elif not isinstance(value, self.target):
+            raise ShapeError(
+                f"expected {self.target.__module__}.{self.target.__name__}, got {type(value).__name__}"
+            )
+        elif isinstance(value, np.ndarray):
+            if self.dtype is not None and self.dtype != value.dtype:
+                raise ShapeError(f"expected dtype {self.dtype}, got {value.dtype}")
+            shape = value.shape
+        else:
+            shape = tuple(_extent(n) for n in getattr(value, "shape"))
         if isinstance(self.axes, Expression):
             return shape
         pack = next(
@@ -133,8 +146,8 @@ class Array:
 @dataclass(frozen=True)
 class Contract:
     signature: inspect.Signature
-    arguments: dict[str, Array]
-    returns: Array | None
+    arguments: dict[str, ValueSpec]
+    returns: ValueSpec | None
 
 
 _ARITHMETIC: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
@@ -147,24 +160,41 @@ _ARITHMETIC: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
 }
 
 
-def read_contract(fn: Callable) -> Contract:
-    fn = inspect.unwrap(fn)
-    namespace = vars(builtins) | fn.__globals__
-    signature = inspect.signature(fn)
+def _shape_marker(value, name: str) -> bool:
+    return (
+        getattr(value, "__name__", None) == name
+        and getattr(value, "__module__", None) == "shape_extensions"
+    )
+
+
+def _type_params(owner) -> tuple:
+    if isinstance(owner, type):
+        return vars(owner).get("__type_params__", ())
+    return getattr(owner, "__type_params__", ())
+
+
+def _shape_names(owner) -> set[str]:
+    return {
+        param.__name__
+        for param in _type_params(owner)
+        if any(_shape_marker(param.__bound__, name) for name in ("IntVar", "IntTuple"))
+    }
+
+
+def _read_specs(
+    annotations: Mapping[str, object],
+    globals_: dict,
+    type_params: tuple,
+    context: str,
+) -> dict[str, ValueSpec]:
+    namespace = vars(builtins) | globals_
     dimensions = set()
     packs = set()
-    for param in getattr(fn, "__type_params__", ()):
+    for param in type_params:
         bound = getattr(param, "__bound__", None)
-        # The overlay uses tuple for IntTuple; the published package has a class.
-        if (
-            getattr(bound, "__name__", None) == "IntVar"
-            and bound.__module__ == "shape_extensions"
-        ):
+        if _shape_marker(bound, "IntVar"):
             dimensions.add(param.__name__)
-        elif (
-            getattr(bound, "__name__", None) == "IntTuple"
-            and bound.__module__ == "shape_extensions"
-        ):
+        elif _shape_marker(bound, "IntTuple"):
             packs.add(param.__name__)
 
     def resolve(node: ast.expr):
@@ -219,20 +249,35 @@ def read_contract(fn: Callable) -> Contract:
                     return lambda env: transform(*(arg(env) for arg in arguments))
         raise ContractError(f"unsupported shape expression: {ast.unparse(node)}")
 
-    def array(node: ast.expr, *, is_return: bool) -> Array | None:
-        if not isinstance(node, ast.Subscript) or resolve(node.value) is not np.ndarray:
+    def target_of(node: ast.expr):
+        resolved = resolve(node)
+        torch = sys.modules.get("torch")
+        if resolved is np.ndarray or (
+            torch is not None
+            and resolved is not None
+            and resolved is vars(torch).get("Tensor")
+        ):
+            return resolved
+        if _shape_marker(resolved, "Int"):
+            return int
+        return None
+
+    def read(node: ast.expr, *, is_return: bool) -> ValueSpec | None:
+        target = target_of(node.value) if isinstance(node, ast.Subscript) else None
+        if target is None:
             if any(
-                isinstance(part, ast.Subscript) and resolve(part.value) is np.ndarray
+                isinstance(part, ast.Subscript) and target_of(part.value) is not None
                 for part in ast.walk(node)
             ):
-                raise ContractError(
-                    "shaped ndarray must be a direct parameter or return annotation"
-                )
+                raise ContractError("shape-bearing types must be direct annotations")
             return None
+        assert isinstance(node, ast.Subscript)
         shape, dtype = node.slice, None
+        if target is int:
+            shape = ast.List(elts=[shape])
         if isinstance(shape, ast.Tuple):
-            if len(shape.elts) != 2:
-                raise ContractError("expected ndarray[shape, dtype]")
+            if target is not np.ndarray or len(shape.elts) != 2:
+                raise ContractError("only ndarray accepts a dtype argument")
             shape, dtype_expr = shape.elts
             marker = resolve(dtype_expr)
             if marker is not Any and marker is not np.dtype:
@@ -251,9 +296,10 @@ def read_contract(fn: Callable) -> Contract:
                         )
                     dtype = np.dtype(scalar)
         if isinstance(shape, ast.Name) and shape.id in packs:
-            return Array((Pack(shape.id),), dtype)
+            return ValueSpec(target, (Pack(shape.id),), dtype)
         if isinstance(shape, ast.Call) and is_return:
-            return Array(
+            return ValueSpec(
+                target,
                 Expression(ast.unparse(shape), compile_expr(shape, allow_call=True)),
                 dtype,
             )
@@ -291,12 +337,10 @@ def read_contract(fn: Callable) -> Contract:
                 )
         if sum(isinstance(axis, Pack) for axis in axes) > 1:
             raise ContractError("only one shape pack per array is supported")
-        return Array(tuple(axes), dtype)
+        return ValueSpec(target, tuple(axes), dtype)
 
-    arguments = {}
-    returns = None
-    for name, annotation in inspect.get_annotations(fn).items():
-        is_return = name == "return"
+    specs = {}
+    for name, annotation in annotations.items():
         if not isinstance(annotation, str):
             if getattr(annotation, "__origin__", None) is np.ndarray:
                 raise ContractError(
@@ -307,27 +351,40 @@ def read_contract(fn: Callable) -> Contract:
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             node = ast.parse(node.value, mode="eval").body
         try:
-            spec = array(node, is_return=is_return)
+            spec = read(node, is_return=name == "return")
         except ContractError as error:
-            raise ContractError(f"{fn.__qualname__}: {name}: {error}") from error
+            raise ContractError(f"{context}: {name}: {error}") from error
         if spec is not None:
-            if is_return:
-                returns = spec
-            else:
-                if signature.parameters[name].kind in (
-                    inspect.Parameter.VAR_POSITIONAL,
-                    inspect.Parameter.VAR_KEYWORD,
-                ):
-                    raise ContractError(
-                        f"{name}: shaped *args and **kwargs are not supported"
-                    )
-                arguments[name] = spec
-    if not arguments and returns is None:
+            specs[name] = spec
+    return specs
+
+
+def read_contract(fn: Callable, owner: type | None = None) -> Contract:
+    fn = inspect.unwrap(fn)
+    signature = inspect.signature(fn)
+    if owner is not None and (
+        _shape_names(owner) & {p.__name__ for p in _type_params(fn)}
+    ):
+        raise ContractError("method parameters cannot shadow class shape parameters")
+    specs = _read_specs(
+        inspect.get_annotations(fn),
+        fn.__globals__,
+        _type_params(owner) + _type_params(fn),
+        fn.__qualname__,
+    )
+    if not specs:
         raise ContractError(f"{fn.__qualname__}: no supported shape annotations found")
-    return Contract(signature, arguments, returns)
+    returns = specs.pop("return", None)
+    for name in specs:
+        if signature.parameters[name].kind in (
+            inspect.Parameter.VAR_POSITIONAL,
+            inspect.Parameter.VAR_KEYWORD,
+        ):
+            raise ContractError(f"{name}: shaped *args and **kwargs are not supported")
+    return Contract(signature, specs, returns)
 
 
-def _verify(spec: Array, shape: tuple[int, ...], bindings: Bindings) -> None:
+def _verify(spec: ValueSpec, shape: tuple[int, ...], bindings: Bindings) -> None:
     expected = spec.expected(bindings, lambda: None)
     if len(shape) != len(expected) or any(
         want is not None and got != want for got, want in zip(shape, expected)
@@ -336,42 +393,65 @@ def _verify(spec: Array, shape: tuple[int, ...], bindings: Bindings) -> None:
         raise ShapeError(f"expected shape {displayed}, got {shape}")
 
 
-def check_shapes(fn: Callable[P, R]) -> Callable[P, R]:
-    """Check annotated NumPy inputs before a synchronous call and its result after."""
+def _validate(
+    specs: Mapping[str, ValueSpec],
+    values: Mapping[str, object],
+    bindings: Bindings,
+    context: str,
+) -> None:
+    shapes = {}
+    for name, spec in specs.items():
+        try:
+            shapes[name] = spec.capture(values[name], bindings)
+        except ShapeError as error:
+            raise ShapeError(f"{context}: {name}: {error}", field=name) from error
+    # All bare dimensions are bound before any derived expression is evaluated.
+    for name, shape in shapes.items():
+        try:
+            _verify(specs[name], shape, bindings)
+        except ShapeError as error:
+            raise ShapeError(f"{context}: {name}: {error}", field=name) from error
+        except ContractError as error:
+            raise ContractError(f"{context}: {name}: {error}") from error
+
+
+def _require_sync(fn: Callable) -> None:
     if (
         inspect.iscoroutinefunction(fn)
         or inspect.isgeneratorfunction(fn)
         or inspect.isasyncgenfunction(fn)
     ):
         raise ContractError(
-            "check_shapes wraps synchronous, non-generator functions only"
+            "shape checks wrap synchronous, non-generator functions only"
         )
+
+
+def _check_inputs(
+    contract: Contract, bindings: Bindings, context: str, args, kwargs
+) -> None:
+    arguments = contract.signature.bind(*args, **kwargs)
+    arguments.apply_defaults()
+    _validate(contract.arguments, arguments.arguments, bindings, context)
+
+
+def _check_return(
+    contract: Contract, bindings: Bindings, context: str, result: object
+) -> None:
+    if contract.returns is not None:
+        _validate({"return": contract.returns}, {"return": result}, bindings, context)
+
+
+def check_shapes(fn: Callable[P, R]) -> Callable[P, R]:
+    """Check shape-bearing inputs before a synchronous call and its result after."""
+    _require_sync(fn)
     contract = read_contract(fn)
 
     @wraps(fn)
     def checked(*args: P.args, **kwargs: P.kwargs) -> R:
-        arguments = contract.signature.bind(*args, **kwargs)
-        arguments.apply_defaults()
         bindings: Bindings = {}
-        shapes = {}
-        for name, spec in contract.arguments.items():
-            try:
-                shapes[name] = spec.capture(arguments.arguments[name], bindings)
-            except ShapeError as error:
-                raise ShapeError(f"{fn.__qualname__}: {name}: {error}") from error
-        # All bare dimensions are bound before any derived expression is evaluated.
-        for name, shape in shapes.items():
-            try:
-                _verify(contract.arguments[name], shape, bindings)
-            except (ShapeError, ContractError) as error:
-                raise type(error)(f"{fn.__qualname__}: {name}: {error}") from error
+        _check_inputs(contract, bindings, fn.__qualname__, args, kwargs)
         result = fn(*args, **kwargs)
-        if contract.returns is not None:
-            try:
-                shape = contract.returns.capture(result, bindings)
-                _verify(contract.returns, shape, bindings)
-            except (ShapeError, ContractError) as error:
-                raise type(error)(f"{fn.__qualname__}: return: {error}") from error
+        _check_return(contract, bindings, fn.__qualname__, result)
         return result
 
     return checked

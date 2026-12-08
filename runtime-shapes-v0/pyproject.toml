@@ -10,7 +10,9 @@ dependencies = ["numpy>=2"]
 
 [project.optional-dependencies]
 hypothesis = ["hypothesis[numpy]>=6"]
+pydantic = ["pydantic>=2,<3"]
 test = [
+    "pydantic>=2,<3",
     "hypothesis[numpy]>=6",
     "pytest>=8",
     "ruff>=0.11",

@@ -7,7 +7,8 @@ from hypothesis import strategies as st
 
 from runtime_shapes import ShapeError, example_kwargs, kwargs_strategy
 
-from .weighted_mean import flatten, weighted_mean
+from .dsl_flatten import flatten
+from .weighted_mean import weighted_mean
 
 
 @pytest.mark.parametrize("shape", [(1, 1), (5, 1), (7, 3), (4, 0)])

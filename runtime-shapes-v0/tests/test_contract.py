@@ -89,7 +89,7 @@ def test_unsupported_annotations_fail_loudly_and_do_not_execute_calls():
         def f(x: np.ndarray[[2]]) -> np.ndarray[unexpected()]:
             return x
 
-    with pytest.raises(ContractError, match="direct parameter or return"):
+    with pytest.raises(ContractError, match="must be direct annotations"):
 
         @check_shapes
         def g(x: np.ndarray[[2]] | None) -> None:

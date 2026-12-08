@@ -23,6 +23,8 @@ def _inputs(fn, sizes):
         raise ContractError("no shaped inputs to generate")
     names = {}
     for name, spec in contract.arguments.items():
+        if spec.target is not np.ndarray:
+            raise ContractError(f"{name}: generation supports NumPy arrays only")
         if contract.signature.parameters[name].kind == Parameter.POSITIONAL_ONLY:
             raise ContractError(
                 f"{name}: cannot generate a positional-only argument as a keyword"
