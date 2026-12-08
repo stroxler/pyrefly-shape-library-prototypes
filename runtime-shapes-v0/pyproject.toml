@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyrefly-runtime-shapes-prototype"
+version = "0.0.1"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2"]
+
+[project.optional-dependencies]
+hypothesis = ["hypothesis[numpy]>=6"]
+pydantic = ["pydantic>=2,<3"]
+test = [
+    "pydantic>=2,<3",
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "hypothesis[numpy]>=6",
+    "pytest>=8",
+    "ruff>=0.11",
+    "pyrefly==1.5.0",
+    "pyrefly-numpy-stubs==1.5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["runtime_shapes"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "dsl-overlay"]
+testpaths = ["tests", "examples"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
